@@ -1,0 +1,315 @@
+"""Deterministic calibration and red-team replay suite for PC-14807 verifier.
+
+Runs under `python3 -I replay.py` using only the Python standard library.
+Verifies exact published six-state QKD landmarks (Shor-Preskill / Lo,
+Lo m=5 repetition, Kraus-Gisin-Renner noisy preprocessing, Kern-Renes
+combined noisy + repetition via certified Schur-Weyl + Weyl enclosures,
+and Renner-Gisin-Kraus per-copy POVM upper bound consistent with #11305),
+and verifies rejection of 24 adversarial red-team inputs.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import tempfile
+from pathlib import Path
+
+_SPEC = importlib.util.spec_from_file_location(
+    "pc14807_verify", Path(__file__).resolve().parent / "verify.py"
+)
+verify = importlib.util.module_from_spec(_SPEC)
+assert _SPEC and _SPEC.loader
+_SPEC.loader.exec_module(verify)
+
+
+def _write_json(path: Path, obj: object) -> str:
+    path.write_text(json.dumps(obj, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def _run_case(path: str) -> tuple[bool, dict]:
+    try:
+        res = verify.verify_certificate(path)
+        return True, res
+    except verify.VerificationError as err:
+        return False, {"problem": "PC-14807", "verdict": "FAIL", "error": str(err)}
+
+
+def _optimal_helstrom_povm() -> list:
+    """Optimal per-copy 4-outcome projective POVM on Eve's 4-dim purification space.
+
+    Outcomes 0, 1: |+><+| and |-><-| on the no-error subspace {|0>, |1>}
+                   (Helstrom measurement distinguishing |phi_+> vs |phi_->).
+    Outcomes 2, 3: |2><2| and |3><3| on the error subspace {|2>, |3>}
+                   (exact discrimination of orthogonal states |psi_+> vs |psi_->).
+    """
+    m0 = [
+        ["1/2", "1/2", 0, 0],
+        ["1/2", "1/2", 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+    ]
+    m1 = [
+        ["1/2", "-1/2", 0, 0],
+        ["-1/2", "1/2", 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+    ]
+    m2 = [
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 1, 0],
+        [0, 0, 0, 0],
+    ]
+    m3 = [
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 0, 0, 1],
+    ]
+    return [m0, m1, m2, m3]
+
+
+def main() -> int:
+    positive_results = []
+    red_team_results = []
+    helstrom = _optimal_helstrom_povm()
+
+    with tempfile.TemporaryDirectory(prefix="pc14807-replay-") as tmp:
+        td = Path(tmp)
+
+        # ------------------------------------------------------------------
+        # Positive Calibration Landmarks (all must PASS)
+        # ------------------------------------------------------------------
+
+        # P1: Shor-Preskill / Lo (m=1, q=0) at e = 0.12619
+        p1 = _write_json(td / "p1.json", {
+            "mode": "lower_bound_kern_renes", "e": "12619/100000", "m": 1, "q": 0,
+        })
+        ok, res = _run_case(p1)
+        assert ok and res["verdict"] == "PASS" and not res["beats_record_lower"], res
+        positive_results.append({"case": "landmark_lo_m1_q0_e0.12619", "result": res})
+
+        # P2: Lo / DiVincenzo-Shor-Smolin (m=5, q=0) at e = 0.12690 (beats Shor-Preskill)
+        p2 = _write_json(td / "p2.json", {
+            "mode": "lower_bound_kern_renes", "e": "12690/100000", "m": 5, "q": 0,
+        })
+        ok, res = _run_case(p2)
+        assert ok and res["verdict"] == "PASS" and res["beats_shor_preskill"], res
+        positive_results.append({"case": "landmark_lo_m5_q0_e0.12690", "result": res})
+
+        # P3: Kraus-Gisin-Renner noisy preprocessing (m=1, q=49/100) at e = 0.14111
+        p3 = _write_json(td / "p3.json", {
+            "mode": "lower_bound_kern_renes", "e": "14111/100000", "m": 1, "q": "49/100",
+        })
+        ok, res = _run_case(p3)
+        assert ok and res["verdict"] == "PASS" and res["beats_shor_preskill"], res
+        positive_results.append({"case": "landmark_kgr_m1_q0.49_e0.14111", "result": res})
+
+        # P4: Kern-Renes combined noisy + repetition (m=5, q=21/50) via certified Schur-Weyl + Weyl
+        # Certifies strictly positive rate ABOVE the single-copy noisy limit 0.141119!
+        p4 = _write_json(td / "p4.json", {
+            "mode": "lower_bound_kern_renes", "e": "14113/100000", "m": 5, "q": "21/50",
+        })
+        ok, res = _run_case(p4)
+        assert ok and res["verdict"] == "PASS" and res["beats_rgk_noisy"], res
+        positive_results.append({"case": "landmark_kr_schur_weyl_m5_q0.42_e0.14113", "result": res})
+
+        # P5: Kern-Renes combined noisy + repetition (m=11, q=7/20) at e = 0.1415
+        p5 = _write_json(td / "p5.json", {
+            "mode": "lower_bound_kern_renes", "e": "1415/10000", "m": 11, "q": "7/20",
+        })
+        ok, res = _run_case(p5)
+        assert ok and res["verdict"] == "PASS" and res["beats_rgk_noisy"], res
+        positive_results.append({"case": "landmark_kr_schur_weyl_m11_q0.35_e0.1415", "result": res})
+
+        # P6: Upper bound via optimal per-copy Helstrom POVM at e = 0.162435 (> Q_M ~ 0.1624345647)
+        p6 = _write_json(td / "p6.json", {
+            "mode": "upper_bound_individual_povm",
+            "e": "162435/1000000",
+            "povm": helstrom,
+        })
+        ok, res = _run_case(p6)
+        assert ok and res["verdict"] == "PASS" and res["cubic_4e3_12e2_8e_m1_positive"], res
+        positive_results.append({"case": "landmark_rgk_povm_upper_e0.162435", "result": res})
+
+        # P7: Exact cubic boundary check at e = 0.1623 (certifies below Q_M, matching #11305)
+        p7 = _write_json(td / "p7.json", {
+            "mode": "cubic_boundary_check", "e": "1623/10000",
+        })
+        ok, res = _run_case(p7)
+        assert ok and res["verdict"] == "PASS" and res["above_per_copy_threshold_QM"] is False, res
+        positive_results.append({"case": "cubic_check_e0.1623_below_QM", "result": res})
+
+        # P8: Exact cubic boundary check at e = 0.162435 (certifies above Q_M)
+        p8 = _write_json(td / "p8.json", {
+            "mode": "cubic_boundary_check", "e": "162435/1000000",
+        })
+        ok, res = _run_case(p8)
+        assert ok and res["verdict"] == "PASS" and res["above_per_copy_threshold_QM"] is True, res
+        positive_results.append({"case": "cubic_check_e0.162435_above_QM", "result": res})
+
+        # ------------------------------------------------------------------
+        # Adversarial Red-Team Rejection Cases (ALL 24 must FAIL)
+        # ------------------------------------------------------------------
+        red_cases = []
+
+        # R1: Erroneous PRL 0.1623 upper-bound claim (upheld challenge #11305 -> must FAIL!)
+        red_cases.append(("reject_erroneous_0.1623_upper_bound", _write_json(td / "r1.json", {
+            "mode": "upper_bound_individual_povm", "e": "1623/10000", "povm": helstrom,
+        })))
+
+        # R2: Just below exact cubic root Q_M at e = 0.162434 (must FAIL!)
+        red_cases.append(("reject_below_QM_0.162434", _write_json(td / "r2.json", {
+            "mode": "upper_bound_individual_povm", "e": "162434/1000000", "povm": helstrom,
+        })))
+
+        # R3: Trivial identity POVM {I_4} at e = 0.20 (gives F_POVM = 0 < beta -> must FAIL!)
+        id4 = [[1 if i == j else 0 for j in range(4)] for i in range(4)]
+        red_cases.append(("reject_trivial_identity_povm", _write_json(td / "r3.json", {
+            "mode": "upper_bound_individual_povm", "e": "1/5", "povm": [id4],
+        })))
+
+        # R4: Non-PSD POVM element (negative eigenvalue on off-diagonal 1/2 -> 1)
+        bad_psd = [
+            [["1/2", 1, 0, 0], [1, "1/2", 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+            [["1/2", -1, 0, 0], [-1, "1/2", 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+            helstrom[2], helstrom[3],
+        ]
+        red_cases.append(("reject_non_psd_povm", _write_json(td / "r4.json", {
+            "mode": "upper_bound_individual_povm", "e": "1/5", "povm": bad_psd,
+        })))
+
+        # R5: Incomplete POVM (sum != I_4, missing 1/1000 on diagonal)
+        bad_sum = [
+            [["499/1000", "1/2", 0, 0], ["1/2", "1/2", 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+            helstrom[1], helstrom[2], helstrom[3],
+        ]
+        red_cases.append(("reject_incomplete_povm", _write_json(td / "r5.json", {
+            "mode": "upper_bound_individual_povm", "e": "1/5", "povm": bad_sum,
+        })))
+
+        # R6: Super-complete POVM (sum = 1001/1000 * I_4)
+        over_sum = [
+            [[("1001/2000" if i == j and i < 2 else m[i][j]) for j in range(4)] for i in range(4)]
+            for m in helstrom
+        ]
+        red_cases.append(("reject_overcomplete_povm", _write_json(td / "r6.json", {
+            "mode": "upper_bound_individual_povm", "e": "1/5", "povm": over_sum,
+        })))
+
+        # R7: Non-symmetric POVM element
+        non_sym = [
+            [["1/2", "1/2", 0, 0], [0, "1/2", 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+            [["1/2", "-1/2", 0, 0], [0, "1/2", 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],
+            helstrom[2], helstrom[3],
+        ]
+        red_cases.append(("reject_nonsymmetric_povm", _write_json(td / "r7.json", {
+            "mode": "upper_bound_individual_povm", "e": "1/5", "povm": non_sym,
+        })))
+
+        # R8: Shor-Preskill false claim just above threshold (m=1, q=0, e=0.12620)
+        red_cases.append(("reject_above_sp_0.12620", _write_json(td / "r8.json", {
+            "mode": "lower_bound_kern_renes", "e": "12620/100000", "m": 1, "q": 0,
+        })))
+
+        # R9: Lo m=5 false claim just above threshold (m=5, q=0, e=0.12691)
+        red_cases.append(("reject_above_lo_m5_0.12691", _write_json(td / "r9.json", {
+            "mode": "lower_bound_kern_renes", "e": "12691/100000", "m": 5, "q": 0,
+        })))
+
+        # R10: KGR m=1 noisy false claim just above threshold (m=1, q=49/100, e=0.14112)
+        red_cases.append(("reject_above_kgr_m1_0.14112", _write_json(td / "r10.json", {
+            "mode": "lower_bound_kern_renes", "e": "14112/100000", "m": 1, "q": "49/100",
+        })))
+
+        # R11: Kern-Renes m=5 false claim above threshold (m=5, q=1/4, e=0.1460)
+        red_cases.append(("reject_above_kr_m5_0.1460", _write_json(td / "r11.json", {
+            "mode": "lower_bound_kern_renes", "e": "146/1000", "m": 5, "q": "1/4",
+        })))
+
+        # R12: Unphysical QBER e = 0
+        red_cases.append(("reject_e_zero", _write_json(td / "r12.json", {
+            "mode": "lower_bound_kern_renes", "e": 0, "m": 1, "q": 0,
+        })))
+
+        # R13: Unphysical QBER e = 1/2
+        red_cases.append(("reject_e_half", _write_json(td / "r13.json", {
+            "mode": "lower_bound_kern_renes", "e": "1/2", "m": 1, "q": 0,
+        })))
+
+        # R14: Negative QBER
+        red_cases.append(("reject_negative_e", _write_json(td / "r14.json", {
+            "mode": "lower_bound_kern_renes", "e": "-1/10", "m": 1, "q": 0,
+        })))
+
+        # R15: Noisy preprocessing q = 1/2 (destroys all correlation)
+        red_cases.append(("reject_q_half", _write_json(td / "r15.json", {
+            "mode": "lower_bound_kern_renes", "e": "1/10", "m": 1, "q": "1/2",
+        })))
+
+        # R16: Negative noisy preprocessing q
+        red_cases.append(("reject_negative_q", _write_json(td / "r16.json", {
+            "mode": "lower_bound_kern_renes", "e": "1/10", "m": 1, "q": "-1/10",
+        })))
+
+        # R17: m = 0
+        red_cases.append(("reject_m_zero", _write_json(td / "r17.json", {
+            "mode": "lower_bound_kern_renes", "e": "1/10", "m": 0, "q": 0,
+        })))
+
+        # R18: Boolean m = true
+        red_cases.append(("reject_boolean_m", _write_json(td / "r18.json", {
+            "mode": "lower_bound_kern_renes", "e": "1/10", "m": True, "q": 0,
+        })))
+
+        # R19: Floating-point literal in JSON
+        r19 = td / "r19.json"
+        r19.write_text('{"mode":"lower_bound_kern_renes","e":0.1,"m":1,"q":0}\n')
+        red_cases.append(("reject_float_literal", str(r19)))
+
+        # R20: Duplicate JSON key
+        r20 = td / "r20.json"
+        r20.write_text('{"mode":"cubic_boundary_check","e":"1/5","e":"1/10"}\n')
+        red_cases.append(("reject_duplicate_key", str(r20)))
+
+        # R21: Zero denominator
+        red_cases.append(("reject_zero_denominator", _write_json(td / "r21.json", {
+            "mode": "cubic_boundary_check", "e": "1/0",
+        })))
+
+        # R22: Negative denominator
+        red_cases.append(("reject_negative_denominator", _write_json(td / "r22.json", {
+            "mode": "cubic_boundary_check", "e": "1/-5",
+        })))
+
+        # R23: Unknown certificate mode
+        red_cases.append(("reject_unknown_mode", _write_json(td / "r23.json", {
+            "mode": "fake_mode", "e": "1/10",
+        })))
+
+        # R24: Unexpected extra top-level key
+        red_cases.append(("reject_extra_key", _write_json(td / "r24.json", {
+            "mode": "cubic_boundary_check", "e": "1/5", "override": True,
+        })))
+
+        for name, path in red_cases:
+            ok, res = _run_case(path)
+            assert not ok and res["verdict"] == "FAIL", f"Red-team case {name} unexpectedly passed: {res}"
+            red_team_results.append({"case": name, "rejected": True, "error": res["error"]})
+
+    summary = {
+        "problem": "PC-14807",
+        "local_replay": "PASS",
+        "positive_cases": len(positive_results),
+        "red_team_rejections": len(red_team_results),
+        "pc_14807_record_unchanged": True,
+        "positive_details": positive_results,
+        "red_team_details": red_team_results,
+    }
+    print(json.dumps(summary, sort_keys=True, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

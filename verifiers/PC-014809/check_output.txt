@@ -1,0 +1,219 @@
+{
+  "local_replay": "PASS",
+  "pc_14809_open_status_unchanged": true,
+  "positive_cases": 5,
+  "positive_details": [
+    {
+      "case": "self_check_exact_invariants",
+      "result": {
+        "mode": "self_check",
+        "pc_14809_claim": false,
+        "problem": "PC-14809",
+        "rho_star_pt_min_eigenvalue": "-1/1448",
+        "rho_star_pt_other_eigenvalue": "23/1448",
+        "rho_star_trace": "1",
+        "tau0_exact_psd": true,
+        "tau0_marginal_is_maximally_mixed": true,
+        "tau0_pt_exact_psd": true,
+        "tau0_pt_rank": 6,
+        "tau0_rank": 6,
+        "tau0_trace": "1",
+        "verdict": "PASS"
+      }
+    },
+    {
+      "case": "control_werner_distillable_n1",
+      "result": {
+        "control_target": "werner_distillable_f_neg_half",
+        "exact_expectation_Q2": [
+          "-1/672",
+          "1/1344"
+        ],
+        "exact_norm_sq_Q2": [
+          "2",
+          "0"
+        ],
+        "mode": "distillability_witness",
+        "n_copies": 1,
+        "normalized_expectation_approx": -0.0002179265020933426,
+        "pc_14809_claim": false,
+        "problem": "PC-14809",
+        "schmidt_rank_upper_bound": 2,
+        "strictly_negative": true,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "case": "control_werner_distillable_n2",
+      "result": {
+        "control_target": "werner_distillable_f_neg_half",
+        "exact_expectation_Q2": [
+          "-17/1806336",
+          "17/2709504"
+        ],
+        "exact_norm_sq_Q2": [
+          "2",
+          "0"
+        ],
+        "mode": "distillability_witness",
+        "n_copies": 2,
+        "normalized_expectation_approx": -2.6912110844962416e-07,
+        "pc_14809_claim": false,
+        "problem": "PC-14809",
+        "schmidt_rank_upper_bound": 2,
+        "strictly_negative": true,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "case": "control_werner_with_q2_unitary",
+      "result": {
+        "control_target": "werner_distillable_f_neg_half",
+        "exact_expectation_Q2": [
+          "-1/672",
+          "1/2688"
+        ],
+        "exact_norm_sq_Q2": [
+          "2",
+          "0"
+        ],
+        "mode": "distillability_witness",
+        "n_copies": 1,
+        "normalized_expectation_approx": -0.0004809870605704808,
+        "pc_14809_claim": false,
+        "problem": "PC-14809",
+        "schmidt_rank_upper_bound": 2,
+        "strictly_negative": true,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "case": "exact_psd_gram_rank1_q2",
+      "result": {
+        "dimension": 2,
+        "exact_psd": true,
+        "min_pivot_approx": 2.0,
+        "mode": "n1_positivity_sos",
+        "pc_14809_claim": false,
+        "problem": "PC-14809",
+        "rank": 1,
+        "submode": "exact_psd_gram",
+        "verdict": "PASS"
+      }
+    }
+  ],
+  "problem": "PC-14809",
+  "red_team_details": [
+    {
+      "case": "pc14809_positive_product_n1",
+      "error": "witness failed strict negativity: <v|(Omega^TB)^n|v> = (5/1448 + (-5/2896)*sqrt(2)) >= 0 (normalized approx 0.00101137161192)",
+      "rejected": true
+    },
+    {
+      "case": "pc14809_positive_phi2_n1",
+      "error": "witness failed strict negativity: <v|(Omega^TB)^n|v> = (17/2896 + (-17/5792)*sqrt(2)) >= 0 (normalized approx 0.000859665870136)",
+      "rejected": true
+    },
+    {
+      "case": "pc14809_positive_n2",
+      "error": "witness failed strict negativity: <v|(Omega^TB)^n|v> = (1227/33547264 + (-409/16773632)*sqrt(2)) >= 0 (normalized approx 1.0458871695e-06)",
+      "rejected": true
+    },
+    {
+      "case": "smuggle_schmidt_rank_3",
+      "error": "terms must be a list of 1 or 2 Schmidt terms {a, b}",
+      "rejected": true
+    },
+    {
+      "case": "smuggle_schmidt_rank_8",
+      "error": "terms must be a list of 1 or 2 Schmidt terms {a, b}",
+      "rejected": true
+    },
+    {
+      "case": "empty_terms",
+      "error": "terms must be a list of 1 or 2 Schmidt terms {a, b}",
+      "rejected": true
+    },
+    {
+      "case": "cancelling_zero_vector",
+      "error": "witness vector |v> has zero norm",
+      "rejected": true
+    },
+    {
+      "case": "index_out_of_range",
+      "error": "terms[0].a[0].idx[0]: must be int in 0..31",
+      "rejected": true
+    },
+    {
+      "case": "negative_index",
+      "error": "terms[0].a[0].idx[0]: must be int in 0..31",
+      "rejected": true
+    },
+    {
+      "case": "duplicate_sparse_index",
+      "error": "terms[0].a[1]: duplicate basis index [0]",
+      "rejected": true
+    },
+    {
+      "case": "wrong_copy_tuple_length",
+      "error": "terms[0].a[0].idx: expected list of length 2",
+      "rejected": true
+    },
+    {
+      "case": "zero_copies",
+      "error": "n_copies must be an integer in 1..16",
+      "rejected": true
+    },
+    {
+      "case": "float_literal_rejected",
+      "error": "floating-point literal not allowed in exact certificate: '1.0'",
+      "rejected": true
+    },
+    {
+      "case": "duplicate_json_key",
+      "error": "duplicate JSON key: 'mode'",
+      "rejected": true
+    },
+    {
+      "case": "zero_denominator",
+      "error": "terms[0].a[0].amp: denominator must be strictly positive, got '1/0'",
+      "rejected": true
+    },
+    {
+      "case": "negative_denominator",
+      "error": "terms[0].a[0].amp: denominator must be strictly positive, got '1/-2'",
+      "rejected": true
+    },
+    {
+      "case": "non_unitary_shield_rotation",
+      "error": "U_A: failed exact unitarity U^dag U = I at (0,0)",
+      "rejected": true
+    },
+    {
+      "case": "unknown_control_target",
+      "error": "unknown control_target 'fake_state'",
+      "rejected": true
+    },
+    {
+      "case": "indefinite_gram_matrix",
+      "error": "gram_matrix: strictly negative pivot -1 at step 1",
+      "rejected": true
+    },
+    {
+      "case": "non_hermitian_gram_matrix",
+      "error": "gram_matrix: not Hermitian at (0,1)",
+      "rejected": true
+    },
+    {
+      "case": "zero_diag_nonzero_offdiag",
+      "error": "gram_matrix: strictly negative pivot -1 at step 1",
+      "rejected": true
+    },
+    {
+      "case": "extra_top_level_key",
+      "error": "self_check: unexpected keys ['bypass']",
+      "rejected": true
+    }
+  ],
+  "red_team_rejections": 22
+}

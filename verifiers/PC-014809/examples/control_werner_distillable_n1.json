@@ -1,0 +1,15 @@
+{
+  "control_target": "werner_distillable_f_neg_half",
+  "mode": "distillability_witness",
+  "n_copies": 1,
+  "terms": [
+    {
+      "a": [{"amp": 1, "idx": [0]}],
+      "b": [{"amp": 1, "idx": [0]}]
+    },
+    {
+      "a": [{"amp": 1, "idx": [4]}],
+      "b": [{"amp": 1, "idx": [4]}]
+    }
+  ]
+}

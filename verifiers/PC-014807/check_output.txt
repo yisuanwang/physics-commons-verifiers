@@ -1,0 +1,263 @@
+{
+  "local_replay": "PASS",
+  "pc_14807_record_unchanged": true,
+  "positive_cases": 8,
+  "positive_details": [
+    {
+      "case": "landmark_lo_m1_q0_e0.12619",
+      "result": {
+        "beats_record_lower": false,
+        "beats_rgk_noisy": false,
+        "beats_shor_preskill": false,
+        "certified_rate_lower_approx": 1.7036224477093056e-05,
+        "certified_rate_upper_approx": 1.7036224477093056e-05,
+        "e": "12619/100000",
+        "e_approx": 0.12619,
+        "m": 1,
+        "mode": "lower_bound_kern_renes",
+        "problem": "PC-14807",
+        "q": "0",
+        "strictly_positive_rate": true,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "case": "landmark_lo_m5_q0_e0.12690",
+      "result": {
+        "beats_record_lower": false,
+        "beats_rgk_noisy": false,
+        "beats_shor_preskill": true,
+        "certified_rate_lower_approx": 2.6565526720451616e-06,
+        "certified_rate_upper_approx": 2.6565526720451616e-06,
+        "e": "1269/10000",
+        "e_approx": 0.1269,
+        "m": 5,
+        "mode": "lower_bound_kern_renes",
+        "problem": "PC-14807",
+        "q": "0",
+        "strictly_positive_rate": true,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "case": "landmark_kgr_m1_q0.49_e0.14111",
+      "result": {
+        "beats_record_lower": false,
+        "beats_rgk_noisy": false,
+        "beats_shor_preskill": true,
+        "certified_rate_lower_approx": 1.0138596040361032e-08,
+        "certified_rate_upper_approx": 1.0138596040361032e-08,
+        "e": "14111/100000",
+        "e_approx": 0.14111,
+        "m": 1,
+        "mode": "lower_bound_kern_renes",
+        "problem": "PC-14807",
+        "q": "49/100",
+        "strictly_positive_rate": true,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "case": "landmark_kr_schur_weyl_m5_q0.42_e0.14113",
+      "result": {
+        "beats_record_lower": false,
+        "beats_rgk_noisy": true,
+        "beats_shor_preskill": true,
+        "certified_rate_lower_approx": 9.669109874678143e-07,
+        "certified_rate_upper_approx": 9.669110192356192e-07,
+        "e": "14113/100000",
+        "e_approx": 0.14113,
+        "m": 5,
+        "mode": "lower_bound_kern_renes",
+        "problem": "PC-14807",
+        "q": "21/50",
+        "strictly_positive_rate": true,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "case": "landmark_kr_schur_weyl_m11_q0.35_e0.1415",
+      "result": {
+        "beats_record_lower": false,
+        "beats_rgk_noisy": true,
+        "beats_shor_preskill": true,
+        "certified_rate_lower_approx": 3.346942887273926e-05,
+        "certified_rate_upper_approx": 3.346942897396167e-05,
+        "e": "283/2000",
+        "e_approx": 0.1415,
+        "m": 11,
+        "mode": "lower_bound_kern_renes",
+        "problem": "PC-14807",
+        "q": "7/20",
+        "strictly_positive_rate": true,
+        "verdict": "PASS"
+      }
+    },
+    {
+      "case": "landmark_rgk_povm_upper_e0.162435",
+      "result": {
+        "F_povm_lower_approx": 0.4558028130354062,
+        "F_povm_upper_approx": 0.4558028130354062,
+        "beats_record_upper": false,
+        "beta_exact": "4558005169/10000000000",
+        "certifies_zero_one_way_key_rate": true,
+        "cubic_4e3_12e2_8e_m1_positive": true,
+        "e": "32487/200000",
+        "e_approx": 0.162435,
+        "margin_lower_approx": 2.2961354062072794e-06,
+        "mode": "upper_bound_individual_povm",
+        "povm_outcomes": 4,
+        "problem": "PC-14807",
+        "verdict": "PASS"
+      }
+    },
+    {
+      "case": "cubic_check_e0.1623_below_QM",
+      "result": {
+        "F_minus_beta_exact": "-148678633/209425000000",
+        "above_per_copy_threshold_QM": false,
+        "cubic_exact": "-148678633/250000000000",
+        "e": "1623/10000",
+        "mode": "cubic_boundary_check",
+        "problem": "PC-14807",
+        "verdict": "PASS"
+      }
+    },
+    {
+      "case": "cubic_check_e0.162435_above_QM",
+      "result": {
+        "F_minus_beta_exact": "3846325303/1675130000000000",
+        "above_per_copy_threshold_QM": true,
+        "cubic_exact": "3846325303/2000000000000000",
+        "e": "32487/200000",
+        "mode": "cubic_boundary_check",
+        "problem": "PC-14807",
+        "verdict": "PASS"
+      }
+    }
+  ],
+  "problem": "PC-14807",
+  "red_team_details": [
+    {
+      "case": "reject_erroneous_0.1623_upper_bound",
+      "error": "POVM fails Renner-Gisin-Kraus dominance F_POVM >= beta at e=1623/10000: F_POVM in [0.455455222633, 0.455455222633] < beta=0.456165160000",
+      "rejected": true
+    },
+    {
+      "case": "reject_below_QM_0.162434",
+      "error": "POVM fails Renner-Gisin-Kraus dominance F_POVM >= beta at e=81217/500000: F_POVM in [0.455800238520, 0.455800238520] < beta=0.455803217424",
+      "rejected": true
+    },
+    {
+      "case": "reject_trivial_identity_povm",
+      "error": "POVM fails Renner-Gisin-Kraus dominance F_POVM >= beta at e=1/5: F_POVM in [0.000000000000, 0.000000000000] < beta=0.360000000000",
+      "rejected": true
+    },
+    {
+      "case": "reject_non_psd_povm",
+      "error": "povm[0]: strictly negative pivot -3/2 at step 1",
+      "rejected": true
+    },
+    {
+      "case": "reject_incomplete_povm",
+      "error": "povm[0]: strictly negative pivot -1/998 at step 1",
+      "rejected": true
+    },
+    {
+      "case": "reject_overcomplete_povm",
+      "error": "POVM fails completeness sum_z M_z = I_4 at (0,0): got 1001/500",
+      "rejected": true
+    },
+    {
+      "case": "reject_nonsymmetric_povm",
+      "error": "povm[0]: matrix is not symmetric at (0,1)",
+      "rejected": true
+    },
+    {
+      "case": "reject_above_sp_0.12620",
+      "error": "failed to certify strictly positive key rate at e=631/5000, m=1, q=0: certified interval [-3.821667662298e-05, -3.821667662298e-05]",
+      "rejected": true
+    },
+    {
+      "case": "reject_above_lo_m5_0.12691",
+      "error": "failed to certify strictly positive key rate at e=12691/100000, m=5, q=0: certified interval [-3.888686135551e-06, -3.888686135551e-06]",
+      "rejected": true
+    },
+    {
+      "case": "reject_above_kgr_m1_0.14112",
+      "error": "failed to certify strictly positive key rate at e=441/3125, m=1, q=49/100: certified interval [-5.614254511331e-09, -5.614254511331e-09]",
+      "rejected": true
+    },
+    {
+      "case": "reject_above_kr_m5_0.1460",
+      "error": "failed to certify strictly positive key rate at e=73/500, m=5, q=1/4: certified interval [-3.532347420935e-03, -3.532347420912e-03]",
+      "rejected": true
+    },
+    {
+      "case": "reject_e_zero",
+      "error": "QBER e must lie strictly in (0, 1/2)",
+      "rejected": true
+    },
+    {
+      "case": "reject_e_half",
+      "error": "QBER e must lie strictly in (0, 1/2)",
+      "rejected": true
+    },
+    {
+      "case": "reject_negative_e",
+      "error": "QBER e must lie strictly in (0, 1/2)",
+      "rejected": true
+    },
+    {
+      "case": "reject_q_half",
+      "error": "noisy preprocessing q must lie in [0, 1/2)",
+      "rejected": true
+    },
+    {
+      "case": "reject_negative_q",
+      "error": "noisy preprocessing q must lie in [0, 1/2)",
+      "rejected": true
+    },
+    {
+      "case": "reject_m_zero",
+      "error": "m must be a positive integer",
+      "rejected": true
+    },
+    {
+      "case": "reject_boolean_m",
+      "error": "m must be a positive integer",
+      "rejected": true
+    },
+    {
+      "case": "reject_float_literal",
+      "error": "floating-point literal forbidden in exact certificate: '0.1'",
+      "rejected": true
+    },
+    {
+      "case": "reject_duplicate_key",
+      "error": "duplicate JSON key: 'e'",
+      "rejected": true
+    },
+    {
+      "case": "reject_zero_denominator",
+      "error": "e: denominator must be strictly positive, got '1/0'",
+      "rejected": true
+    },
+    {
+      "case": "reject_negative_denominator",
+      "error": "e: denominator must be strictly positive, got '1/-5'",
+      "rejected": true
+    },
+    {
+      "case": "reject_unknown_mode",
+      "error": "unknown certificate mode: 'fake_mode'",
+      "rejected": true
+    },
+    {
+      "case": "reject_extra_key",
+      "error": "cubic_boundary_check: unexpected keys ['override']",
+      "rejected": true
+    }
+  ],
+  "red_team_rejections": 24
+}
