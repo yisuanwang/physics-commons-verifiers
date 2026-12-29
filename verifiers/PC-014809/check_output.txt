@@ -1,16 +1,35 @@
 {
-  "local_replay": "PASS",
-  "pc_14809_open_status_unchanged": true,
-  "positive_cases": 5,
-  "positive_details": [
+  "calibration_checks": 4,
+  "calibration_details": [
     {
-      "case": "self_check_exact_invariants",
+      "case": "self_check_explicit_rho_p8_tau0",
       "result": {
+        "f8_involution_verified": true,
         "mode": "self_check",
+        "p8_explicit_choi_equals_rho_star_pt": true,
+        "p8_phi2_psd_rank": 16,
+        "p8_unital_and_trace_preserving": true,
         "pc_14809_claim": false,
         "problem": "PC-14809",
+        "rho_star_eigenvalues": [
+          "5/362",
+          "13/724"
+        ],
+        "rho_star_exact_psd": true,
+        "rho_star_explicit_64x64_verified": true,
+        "rho_star_marginal_is_maximally_mixed": true,
+        "rho_star_multiplicities": [
+          36,
+          28
+        ],
+        "rho_star_pt_explicit_64x64_verified": true,
+        "rho_star_pt_matches_factorized_evaluator": true,
         "rho_star_pt_min_eigenvalue": "-1/1448",
+        "rho_star_pt_min_multiplicity": 1,
         "rho_star_pt_other_eigenvalue": "23/1448",
+        "rho_star_pt_other_multiplicity": 63,
+        "rho_star_pt_phi8_eigenvector_verified": true,
+        "rho_star_rank": 64,
         "rho_star_trace": "1",
         "tau0_exact_psd": true,
         "tau0_marginal_is_maximally_mixed": true,
@@ -18,7 +37,7 @@
         "tau0_pt_rank": 6,
         "tau0_rank": 6,
         "tau0_trace": "1",
-        "verdict": "PASS"
+        "verdict": "SELF_CHECK_OK"
       }
     },
     {
@@ -33,14 +52,14 @@
           "2",
           "0"
         ],
-        "mode": "distillability_witness",
+        "mode": "control_calibration",
         "n_copies": 1,
         "normalized_expectation_approx": -0.0002179265020933426,
         "pc_14809_claim": false,
         "problem": "PC-14809",
         "schmidt_rank_upper_bound": 2,
         "strictly_negative": true,
-        "verdict": "PASS"
+        "verdict": "CONTROL_VERIFIED"
       }
     },
     {
@@ -55,14 +74,14 @@
           "2",
           "0"
         ],
-        "mode": "distillability_witness",
+        "mode": "control_calibration",
         "n_copies": 2,
         "normalized_expectation_approx": -2.6912110844962416e-07,
         "pc_14809_claim": false,
         "problem": "PC-14809",
         "schmidt_rank_upper_bound": 2,
         "strictly_negative": true,
-        "verdict": "PASS"
+        "verdict": "CONTROL_VERIFIED"
       }
     },
     {
@@ -77,33 +96,72 @@
           "2",
           "0"
         ],
-        "mode": "distillability_witness",
+        "mode": "control_calibration",
         "n_copies": 1,
         "normalized_expectation_approx": -0.0004809870605704808,
         "pc_14809_claim": false,
         "problem": "PC-14809",
         "schmidt_rank_upper_bound": 2,
         "strictly_negative": true,
-        "verdict": "PASS"
-      }
-    },
-    {
-      "case": "exact_psd_gram_rank1_q2",
-      "result": {
-        "dimension": 2,
-        "exact_psd": true,
-        "min_pivot_approx": 2.0,
-        "mode": "n1_positivity_sos",
-        "pc_14809_claim": false,
-        "problem": "PC-14809",
-        "rank": 1,
-        "submode": "exact_psd_gram",
-        "verdict": "PASS"
+        "verdict": "CONTROL_VERIFIED"
       }
     }
   ],
+  "local_replay": "REPLAY_OK",
+  "pc_14809_open_status_unchanged": true,
   "problem": "PC-14809",
+  "psd_engine_details": [
+    {
+      "case": "psd_engine_rank1_q2_accepted",
+      "rank": 1
+    },
+    {
+      "case": "psd_engine_rejects_indefinite",
+      "error": "psd_engine_rejects_indefinite: strictly negative pivot -1 at step 1",
+      "rejected": true
+    },
+    {
+      "case": "psd_engine_rejects_non_hermitian",
+      "error": "psd_engine_rejects_non_hermitian: not Hermitian at (0,1)",
+      "rejected": true
+    },
+    {
+      "case": "psd_engine_rejects_zero_diag_nonzero_offdiag",
+      "error": "psd_engine_rejects_zero_diag_nonzero_offdiag: strictly negative pivot -1 at step 1",
+      "rejected": true
+    }
+  ],
+  "psd_engine_unit_tests": 4,
   "red_team_details": [
+    {
+      "case": "reject_removed_n1_positivity_sos_1x1_one",
+      "cli_exit_code": 1,
+      "error": "unsupported certificate mode 'n1_positivity_sos': verify.py strictly accepts 'distillability_witness' targeting Omega = rho_* (x) tau_0",
+      "rejected": true
+    },
+    {
+      "case": "reject_removed_n1_positivity_sos_1x1_zero",
+      "cli_exit_code": 1,
+      "error": "unsupported certificate mode 'n1_positivity_sos': verify.py strictly accepts 'distillability_witness' targeting Omega = rho_* (x) tau_0",
+      "rejected": true
+    },
+    {
+      "case": "reject_removed_n1_positivity_sos_rank1",
+      "error": "unsupported certificate mode 'n1_positivity_sos': verify.py strictly accepts 'distillability_witness' targeting Omega = rho_* (x) tau_0",
+      "rejected": true
+    },
+    {
+      "case": "reject_self_check_as_certificate",
+      "cli_exit_code": 1,
+      "error": "unsupported certificate mode 'self_check': verify.py strictly accepts 'distillability_witness' targeting Omega = rho_* (x) tau_0",
+      "rejected": true
+    },
+    {
+      "case": "reject_control_target_as_certificate",
+      "cli_exit_code": 1,
+      "error": "control_target is not accepted by verify.py; PASS is reserved strictly for genuine witnesses on Omega = rho_* (x) tau_0 (use replay.py for calibration controls)",
+      "rejected": true
+    },
     {
       "case": "pc14809_positive_product_n1",
       "error": "witness failed strict negativity: <v|(Omega^TB)^n|v> = (5/1448 + (-5/2896)*sqrt(2)) >= 0 (normalized approx 0.00101137161192)",
@@ -116,6 +174,7 @@
     },
     {
       "case": "pc14809_positive_n2",
+      "cli_exit_code": 1,
       "error": "witness failed strict negativity: <v|(Omega^TB)^n|v> = (1227/33547264 + (-409/16773632)*sqrt(2)) >= 0 (normalized approx 1.0458871695e-06)",
       "rejected": true
     },
@@ -191,29 +250,14 @@
     },
     {
       "case": "unknown_control_target",
-      "error": "unknown control_target 'fake_state'",
-      "rejected": true
-    },
-    {
-      "case": "indefinite_gram_matrix",
-      "error": "gram_matrix: strictly negative pivot -1 at step 1",
-      "rejected": true
-    },
-    {
-      "case": "non_hermitian_gram_matrix",
-      "error": "gram_matrix: not Hermitian at (0,1)",
-      "rejected": true
-    },
-    {
-      "case": "zero_diag_nonzero_offdiag",
-      "error": "gram_matrix: strictly negative pivot -1 at step 1",
+      "error": "control_target is not accepted by verify.py; PASS is reserved strictly for genuine witnesses on Omega = rho_* (x) tau_0 (use replay.py for calibration controls)",
       "rejected": true
     },
     {
       "case": "extra_top_level_key",
-      "error": "self_check: unexpected keys ['bypass']",
+      "error": "distillability_witness: unexpected keys ['bypass']",
       "rejected": true
     }
   ],
-  "red_team_rejections": 22
+  "red_team_rejections": 24
 }

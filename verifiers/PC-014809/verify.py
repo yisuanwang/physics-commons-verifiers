@@ -11,29 +11,21 @@ All arithmetic is exact in the number field Q(sqrt(2))[i] using Python's
 standard-library `fractions.Fraction`. No floating-point numbers are trusted
 for any acceptance or rejection decision.
 
-Supported certificate modes:
-  1. "self_check"
-     Verifies all exact algebraic invariants of rho_*, rho_*^{T_B}, tau_0,
-     tau_0^{T_B}, P_8, and N_tau in Q(sqrt(2)), including exact pivoted LDL^T
-     positive-semidefiniteness proofs for tau_0 and tau_0^{T_B}, exact
-     eigenvalue proofs for rho_* and rho_*^{T_B}, and a calibration check.
-  2. "distillability_witness"
-     Verifies an n-copy Schmidt-rank-<=2 vector
-       |v> = |a_1> (x) |b_1> + |a_2> (x) |b_2>  in  (C^32)^{x n}_A (x) (C^32)^{x n}_B
-     given in sparse exact Q(sqrt(2))[i] coordinates, optionally with an exact
-     local shield unitary U_shield on C^4 (verified to satisfy U^dag U = I_4).
-     Computes the exact Hermitian expectation value <v| (Omega^{T_B})^{x n} |v>
-     in Q(sqrt(2)) without materializing the 32^{2n} x 32^{2n} dense matrix,
-     and certifies strict negativity <v| (Omega^{T_B})^{x n} |v> < 0 (which
-     rigorously disproves all-copy undistillability, proving E_D(Omega) > 0).
-     An optional `control_target: "werner_distillable_f_neg_half"` mode is
-     provided strictly for positive-control testing on a known 1-distillable
-     Werner state W_8(-1/2) (x) tau_0; it is explicitly marked `pc_14809_claim: false`.
-  3. "n1_positivity_sos"
-     Verifies an exact 1-copy (n = 1) Hermitian positive-semidefinite
-     decomposition of a 2-positivity / Choi block certificate over Q(sqrt(2))[i]
-     via exact pivoted LDL^dag factorization, confirming every pivot is
-     strictly >= 0 in Q(sqrt(2)).
+CLI Certificate Verification (`python3 -I verify.py <certificate.json>`):
+  Verdict "PASS" and exit code 0 are reserved STRICTLY for a genuine exact
+  multi-copy Schmidt-rank-<=2 distillability witness establishing
+    <v | (Omega^{T_B})^{x n} | v> < 0
+  on the actual PC-14809 target state Omega = rho_* (x) tau_0 (proving
+  E_D(Omega) > 0). Note that 1-copy undistillability of Omega is already
+  proved in Proposition 1 of arXiv:2612.02372, so any passing witness on Omega
+  must have n >= 2.
+
+  Only `mode: "distillability_witness"` targeting Omega itself (no
+  `control_target`) is accepted by `verify.py`. Self-check (`run_self_check`,
+  verdict `SELF_CHECK_OK`) and positive-control calibration
+  (`verify_control_witness`, verdict `CONTROL_VERIFIED`) are internal library
+  routines invoked strictly by `replay.py` and are never accepted as
+  certificates by `verify.py`.
 
 Usage:
   python3 -I verify.py <certificate.json>
@@ -42,7 +34,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from fractions import Fraction
 from typing import Dict, List, Optional, Sequence, Tuple
 
@@ -122,9 +113,7 @@ class Q2:
         lhs = a * a
         rhs = 2 * b * b
         if a > 0:
-            # b < 0: a + b*sqrt(2) > 0 iff a^2 > 2*b^2
             return 1 if lhs > rhs else (-1 if lhs < rhs else 0)
-        # a < 0, b > 0: a + b*sqrt(2) > 0 iff 2*b^2 > a^2
         return 1 if rhs > lhs else (-1 if rhs < lhs else 0)
 
     def is_zero(self) -> bool:
@@ -301,8 +290,73 @@ def parse_cq2(val: object, label: str) -> CQ2:
 
 
 # ---------------------------------------------------------------------------
-# Exact PC-14809 Operators: rho_*, rho_*^{T_B}, tau_0, tau_0^{T_B}
+# Exact PC-14809 Operators: rho_*, rho_*^{T_B}, P_8, tau_0, tau_0^{T_B}
 # ---------------------------------------------------------------------------
+
+
+def build_swap_f8() -> List[List[Fraction]]:
+    """Explicitly construct the 64x64 swap operator F_8 on C^8_A (x) C^8_B."""
+    F8 = [[Fraction(0) for _ in range(64)] for _ in range(64)]
+    for a in range(8):
+        for b in range(8):
+            row = 8 * a + b
+            col = 8 * b + a
+            F8[row][col] = Fraction(1)
+    return F8
+
+
+def build_rho_star_and_pt() -> Tuple[List[List[Fraction]], List[List[Fraction]]]:
+    """Explicitly construct 64x64 exact rational matrices rho_* and rho_*^{T_B}.
+
+    rho_* = (23 * I_64 - 3 * F_8) / 1448  on  C^8_A (x) C^8_B,
+    and rho_*^{T_B} is computed by explicit partial transposition on Bob's subsystem.
+    """
+    F8 = build_swap_f8()
+    c_id = Fraction(23, 1448)
+    c_swap = Fraction(-3, 1448)
+    rho = [[Fraction(0) for _ in range(64)] for _ in range(64)]
+    for r in range(64):
+        for c in range(64):
+            val = c_swap * F8[r][c]
+            if r == c:
+                val += c_id
+            rho[r][c] = val
+
+    # Explicit partial transpose on Bob (swap b_row <-> b_col)
+    rho_tb = [[Fraction(0) for _ in range(64)] for _ in range(64)]
+    for a in range(8):
+        for b in range(8):
+            for ap in range(8):
+                for bp in range(8):
+                    rho_tb[8 * a + bp][8 * ap + b] = rho[8 * a + b][8 * ap + bp]
+    return rho, rho_tb
+
+
+def apply_p8(Z: Sequence[Sequence[Fraction]]) -> List[List[Fraction]]:
+    """Apply the exact linear map P_8(Z) = (23 Tr(Z) I_8 - 3 Z) / 181 on M_8(Q)."""
+    if len(Z) != 8 or any(len(row) != 8 for row in Z):
+        raise VerificationError("apply_p8: input must be an 8x8 matrix")
+    tr_z = sum((Z[i][i] for i in range(8)), Fraction(0))
+    c_tr = Fraction(23, 181) * tr_z
+    c_z = Fraction(-3, 181)
+    out = [[c_z * Z[i][j] + (c_tr if i == j else Fraction(0)) for j in range(8)] for i in range(8)]
+    return out
+
+
+def build_p8_choi() -> List[List[Fraction]]:
+    """Explicitly construct the normalized 64x64 Choi matrix C(P_8) = (1/8) sum_{i,j} |i><j| (x) P_8(|i><j|)."""
+    choi = [[Fraction(0) for _ in range(64)] for _ in range(64)]
+    scale = Fraction(1, 8)
+    for i in range(8):
+        for j in range(8):
+            e_ij = [[Fraction(1) if (r == i and c == j) else Fraction(0) for c in range(8)] for r in range(8)]
+            p_eij = apply_p8(e_ij)
+            for b in range(8):
+                for bp in range(8):
+                    val = scale * p_eij[b][bp]
+                    if val != 0:
+                        choi[8 * i + b][8 * j + bp] = val
+    return choi
 
 
 def build_tau0_and_pt() -> Tuple[List[List[Q2]], List[List[Q2]]]:
@@ -319,7 +373,6 @@ def build_tau0_and_pt() -> Tuple[List[List[Q2]], List[List[Q2]]]:
     c_p = one_minus_q0 / 4
     c_h = one_minus_q0 / 4
 
-    # Operators on shield qubits A_s B_s in basis |00>, |01>, |10>, |11>
     I4 = [[Q2_ONE if i == j else Q2_ZERO for j in range(4)] for i in range(4)]
     P = [[Q2_ZERO for _ in range(4)] for _ in range(4)]
     P[0][0] = Q2_ONE
@@ -337,7 +390,6 @@ def build_tau0_and_pt() -> Tuple[List[List[Q2]], List[List[Q2]]]:
     H[3][0] = Q2_INV_SQRT2
     H[3][3] = -Q2_INV_SQRT2
 
-    # Key-qubit block specs: (a_k, b_k, a_k', b_k', coeff, shield_op)
     terms = [
         (0, 0, 0, 0, c_diag_k, I4),
         (1, 1, 1, 1, c_diag_k, I4),
@@ -350,8 +402,6 @@ def build_tau0_and_pt() -> Tuple[List[List[Q2]], List[List[Q2]]]:
     ]
 
     tau = [[Q2_ZERO for _ in range(16)] for _ in range(16)]
-    tau_tb = [[Q2_ZERO for _ in range(16)] for _ in range(16)]
-
     for ak, bk, akp, bkp, coeff, sop in terms:
         for as_ in range(2):
             for bs in range(2):
@@ -366,15 +416,63 @@ def build_tau0_and_pt() -> Tuple[List[List[Q2]], List[List[Q2]]]:
                         b_row = 2 * bk + bs
                         a_col = 2 * akp + asp
                         b_col = 2 * bkp + bsp
-                        row = 4 * a_row + b_row
-                        col = 4 * a_col + b_col
-                        tau[row][col] = tau[row][col] + val
-                        # Partial transpose swaps Bob's row and column indices (b_row <-> b_col)
-                        row_pt = 4 * a_row + b_col
-                        col_pt = 4 * a_col + b_row
-                        tau_tb[row_pt][col_pt] = tau_tb[row_pt][col_pt] + val
+                        tau[4 * a_row + b_row][4 * a_col + b_col] = (
+                            tau[4 * a_row + b_row][4 * a_col + b_col] + val
+                        )
+
+    # Explicit partial transpose on Bob (swap b_row <-> b_col)
+    tau_tb = [[Q2_ZERO for _ in range(16)] for _ in range(16)]
+    for a in range(4):
+        for b in range(4):
+            for ap in range(4):
+                for bp in range(4):
+                    tau_tb[4 * a + bp][4 * ap + b] = tau[4 * a + b][4 * ap + bp]
 
     return tau, tau_tb
+
+
+def check_real_sym_psd_exact(mat: Sequence[Sequence[Fraction]], label: str) -> Tuple[int, List[Fraction]]:
+    """Exact pivoted LDL^T check for real symmetric PSD matrix over Q."""
+    n = len(mat)
+    if any(len(row) != n for row in mat):
+        raise VerificationError(f"{label}: matrix is not square")
+    A = [[mat[i][j] for j in range(n)] for i in range(n)]
+    for i in range(n):
+        for j in range(i + 1, n):
+            if A[i][j] != A[j][i]:
+                raise VerificationError(f"{label}: not symmetric at ({i},{j})")
+
+    pivots: List[Fraction] = []
+    active = list(range(n))
+    for step in range(n):
+        best = None
+        for idx in active:
+            d = A[idx][idx]
+            if d < 0:
+                raise VerificationError(f"{label}: strictly negative pivot {d} at step {step}")
+            if d > 0 and best is None:
+                best = idx
+        if best is None:
+            for i in active:
+                for j in active:
+                    if A[i][j] != 0:
+                        raise VerificationError(
+                            f"{label}: zero diagonal with nonzero off-diagonal at ({i},{j}); indefinite"
+                        )
+            break
+        piv = A[best][best]
+        pivots.append(piv)
+        active.remove(best)
+        for i in active:
+            a_ib = A[i][best]
+            if a_ib == 0:
+                continue
+            factor = a_ib / piv
+            for j in active:
+                a_bj = A[best][j]
+                if a_bj != 0:
+                    A[i][j] -= factor * a_bj
+    return len(pivots), pivots
 
 
 def check_hermitian_psd_q2(mat: Sequence[Sequence[CQ2]], label: str) -> Tuple[int, List[Q2]]:
@@ -387,7 +485,6 @@ def check_hermitian_psd_q2(mat: Sequence[Sequence[CQ2]], label: str) -> Tuple[in
     if any(len(row) != n for row in mat):
         raise VerificationError(f"{label}: matrix is not square")
     A = [[mat[i][j] for j in range(n)] for i in range(n)]
-    # Check Hermiticity
     for i in range(n):
         if not A[i][i].im.is_zero():
             raise VerificationError(f"{label}: diagonal entry ({i},{i}) has nonzero imaginary part")
@@ -398,7 +495,6 @@ def check_hermitian_psd_q2(mat: Sequence[Sequence[CQ2]], label: str) -> Tuple[in
     pivots: List[Q2] = []
     active = list(range(n))
     for step in range(n):
-        # Pick largest-sign positive diagonal pivot among remaining active indices
         best = None
         for idx in active:
             d = A[idx][idx].re
@@ -408,7 +504,6 @@ def check_hermitian_psd_q2(mat: Sequence[Sequence[CQ2]], label: str) -> Tuple[in
             if s > 0 and best is None:
                 best = idx
         if best is None:
-            # All remaining diagonals are zero -> all remaining off-diagonals must be zero for PSD
             for i in active:
                 for j in active:
                     if not A[i][j].is_zero():
@@ -419,7 +514,6 @@ def check_hermitian_psd_q2(mat: Sequence[Sequence[CQ2]], label: str) -> Tuple[in
         piv = A[best][best].re
         pivots.append(piv)
         active.remove(best)
-        # Schur complement update: A[i][j] -= A[i][best] * A[best][j] / piv
         for i in active:
             a_ib = A[i][best]
             if a_ib.is_zero():
@@ -432,12 +526,37 @@ def check_hermitian_psd_q2(mat: Sequence[Sequence[CQ2]], label: str) -> Tuple[in
     return len(pivots), pivots
 
 
+def _mat_mul_q(A: Sequence[Sequence[Fraction]], B: Sequence[Sequence[Fraction]]) -> List[List[Fraction]]:
+    n = len(A)
+    out = [[Fraction(0) for _ in range(n)] for _ in range(n)]
+    for i in range(n):
+        for k in range(n):
+            a_ik = A[i][k]
+            if a_ik == 0:
+                continue
+            row_b = B[k]
+            row_o = out[i]
+            for j in range(n):
+                b_kj = row_b[j]
+                if b_kj != 0:
+                    row_o[j] += a_ik * b_kj
+    return out
+
+
+def _mat_shift_q(A: Sequence[Sequence[Fraction]], shift: Fraction, scale: Fraction = Fraction(1)) -> List[List[Fraction]]:
+    n = len(A)
+    return [
+        [scale * A[i][j] + (shift if i == j else Fraction(0)) for j in range(n)]
+        for i in range(n)
+    ]
+
+
 def apply_shield_unitary(
     tau_tb: Sequence[Sequence[Q2]],
     u_a: Optional[Sequence[Sequence[CQ2]]],
     u_b: Optional[Sequence[Sequence[CQ2]]],
 ) -> List[List[CQ2]]:
-    """Transform tau_0^{T_B} by local unitaries (U_A (x) U_B^T) on C^4_A (x) C^4_B.
+    """Transform tau_0^{T_B} by local unitaries (U_A (x) U_B^*) on C^4_A (x) C^4_B.
 
     Under rho -> (U_A (x) U_B) rho (U_A (x) U_B)^dag, the partial transpose
     transforms as rho^{T_B} -> (U_A (x) U_B^*) rho^{T_B} (U_A (x) U_B^*)^dag.
@@ -448,7 +567,6 @@ def apply_shield_unitary(
     for name, U in (("U_A", UA), ("U_B", UB)):
         if len(U) != 4 or any(len(r) != 4 for r in U):
             raise VerificationError(f"{name}: local unitary must be 4x4")
-        # Verify U^dag U = I_4 exactly
         for i in range(4):
             for j in range(4):
                 acc = CQ2_ZERO
@@ -458,7 +576,6 @@ def apply_shield_unitary(
                 if acc != expected:
                     raise VerificationError(f"{name}: failed exact unitarity U^dag U = I at ({i},{j})")
 
-    # Build W = U_A (x) conj(U_B) on C^16
     W = [[CQ2_ZERO for _ in range(16)] for _ in range(16)]
     for ia in range(4):
         for ib in range(4):
@@ -468,7 +585,6 @@ def apply_shield_unitary(
                     c = 4 * ja + jb
                     W[r][c] = UA[ia][ja] * UB[ib][jb].conj()
 
-    # Compute W @ tau_tb @ W^dag
     tmp = [[CQ2_ZERO for _ in range(16)] for _ in range(16)]
     for i in range(16):
         for k in range(16):
@@ -516,10 +632,10 @@ def parse_sparse_vector(
 ) -> Dict[Tuple[int, ...], CQ2]:
     """Parse sparse vector on (C^32)^{x n}.
 
-    Accepted formats:
-      - list of {"idx": [i_0, ..., i_{n-1}], "amp": <CQ2>}
-      where each i_k in 0..31 encodes 4*w_k + t_k with w_k in 0..7 (Werner C^8)
-      and t_k in 0..3 (Hadamard key-shield C^4).
+    Accepted format:
+      list of {"idx": [i_0, ..., i_{n-1}], "amp": <CQ2>}
+    where each i_k in 0..31 encodes 4*w_k + t_k with w_k in 0..7 (Werner C^8)
+    and t_k in 0..3 (Hadamard key-shield C^4).
     """
     if not isinstance(raw, list):
         raise VerificationError(f"{label}: expected list of sparse entries")
@@ -571,7 +687,6 @@ def evaluate_schmidt_rank_2_expectation(
     if r_count not in (1, 2) or len(b_vecs) != r_count:
         raise VerificationError("Schmidt-rank-<=2 witness must have 1 or 2 product terms")
 
-    # Exact norm squared <v|v> = sum_{r,s} <a_r|a_s> <b_r|b_s>
     norm_c = CQ2_ZERO
     for r in range(r_count):
         for s in range(r_count):
@@ -582,7 +697,6 @@ def evaluate_schmidt_rank_2_expectation(
     if not norm_sq.is_positive():
         raise VerificationError("witness vector |v> has zero norm")
 
-    # Combine sparse terms of |v> = sum_r |a_r>|b_r> into {(idx_A, idx_B): amp}
     v_terms: Dict[Tuple[Tuple[int, ...], Tuple[int, ...]], CQ2] = {}
     for r in range(r_count):
         for idx_a, amp_a in a_vecs[r].items():
@@ -603,7 +717,6 @@ def evaluate_schmidt_rank_2_expectation(
     for (a1, b1), c1 in items:
         c1_conj = c1.conj()
         for (a2, b2), c2 in items:
-            # Product over copies k = 0..n_copies-1 of <(a1_k, b1_k) | Omega^{T_B} | (a2_k, b2_k)>
             prod = CQ2_ONE
             zero_flag = False
             for k in range(n_copies):
@@ -629,18 +742,124 @@ def evaluate_schmidt_rank_2_expectation(
 
 
 # ---------------------------------------------------------------------------
-# Certificate Mode Handlers
+# Internal Self-Check & Positive-Control Calibration (Invoked ONLY by replay.py)
 # ---------------------------------------------------------------------------
 
 
-def verify_self_check(doc: Dict[str, object]) -> Dict[str, object]:
-    allowed = {"mode"}
-    extra = set(doc.keys()) - allowed
-    if extra:
-        raise VerificationError(f"self_check: unexpected keys {sorted(extra)}")
+def run_self_check() -> Dict[str, object]:
+    """Explicitly construct and verify rho_*, rho_*^{T_B}, P_8, tau_0, and tau_0^{T_B}.
 
+    Returns verdict "SELF_CHECK_OK" (NEVER "PASS") and pc_14809_claim=False.
+    """
+    # --- A. Explicitly construct 64x64 F_8, rho_*, rho_*^{T_B} ---
+    F8 = build_swap_f8()
+    F8_sq = _mat_mul_q(F8, F8)
+    for i in range(64):
+        for j in range(64):
+            if F8[i][j] != F8[j][i]:
+                raise VerificationError(f"F_8 not symmetric at ({i},{j})")
+            expected_id = Fraction(1) if i == j else Fraction(0)
+            if F8_sq[i][j] != expected_id:
+                raise VerificationError(f"F_8^2 != I_64 at ({i},{j})")
+
+    rho_star, rho_star_tb = build_rho_star_and_pt()
+
+    # Exact trace & marginal Tr_B(rho_*) = I_8 / 8
+    tr_rho = sum((rho_star[i][i] for i in range(64)), Fraction(0))
+    tr_rho_tb = sum((rho_star_tb[i][i] for i in range(64)), Fraction(0))
+    if tr_rho != 1 or tr_rho_tb != 1:
+        raise VerificationError(f"rho_* trace check failed: Tr(rho_*)={tr_rho}, Tr(rho_*^TB)={tr_rho_tb}")
+    for a in range(8):
+        for ap in range(8):
+            acc = sum((rho_star[8 * a + b][8 * ap + b] for b in range(8)), Fraction(0))
+            expected = Fraction(1, 8) if a == ap else Fraction(0)
+            if acc != expected:
+                raise VerificationError(f"Tr_B(rho_*) != I_8/8 at ({a},{ap})")
+
+    # Exact PSD & spectral bounds for 64x64 rho_* via pivoted LDL^T + explicit minimal polynomial
+    rank_rho, _ = check_real_sym_psd_exact(rho_star, "rho_*")
+    eig_sym = Fraction(20, 1448)
+    eig_antisym = Fraction(26, 1448)
+    rho_minus_lo = _mat_shift_q(rho_star, -eig_sym)
+    hi_minus_rho = _mat_shift_q(rho_star, eig_antisym, scale=Fraction(-1))
+    rank_rho_above_lo, _ = check_real_sym_psd_exact(rho_minus_lo, "rho_* - (20/1448)I_64")
+    rank_rho_below_hi, _ = check_real_sym_psd_exact(hi_minus_rho, "(26/1448)I_64 - rho_*")
+    if rank_rho != 64 or rank_rho_above_lo != 28 or rank_rho_below_hi != 36:
+        raise VerificationError(
+            f"unexpected rho_* spectral ranks: full={rank_rho}, above_20/1448={rank_rho_above_lo}, "
+            f"below_26/1448={rank_rho_below_hi}"
+        )
+    minpoly_rho = _mat_mul_q(rho_minus_lo, _mat_shift_q(rho_star, -eig_antisym))
+    if any(minpoly_rho[i][j] != 0 for i in range(64) for j in range(64)):
+        raise VerificationError("rho_* failed exact minimal polynomial (rho_* - 20/1448)(rho_* - 26/1448) = 0")
+
+    # Verify explicit 64x64 rho_*^{T_B} matches factorized _werner_pt_entry identically
+    for a in range(8):
+        for b in range(8):
+            r = 8 * a + b
+            for ap in range(8):
+                for bp in range(8):
+                    c = 8 * ap + bp
+                    f_val = _werner_pt_entry(a, b, ap, bp, Fraction(23, 1448), Fraction(-3, 1448))
+                    if rho_star_tb[r][c] != f_val:
+                        raise VerificationError(
+                            f"rho_*^{{T_B}} disagrees with _werner_pt_entry at ({r},{c})"
+                        )
+
+    # Exact eigenvector check on |Phi_8~> = sum_{i=0}^7 |i,i>
+    eig_phi8 = Fraction(-1, 1448)
+    eig_perp = Fraction(23, 1448)
+    phi8 = [Fraction(1) if (idx // 8 == idx % 8) else Fraction(0) for idx in range(64)]
+    for i in range(64):
+        mv = sum((rho_star_tb[i][j] * phi8[j] for j in range(64)), Fraction(0))
+        if mv != eig_phi8 * phi8[i]:
+            raise VerificationError(f"rho_*^{{T_B}} |Phi_8> != (-1/1448)|Phi_8> at index {i}")
+
+    # Exact spectrum of 64x64 rho_*^{T_B} via minimal polynomial + exact pivoted LDL^T
+    tb_plus_1 = _mat_shift_q(rho_star_tb, -eig_phi8)   # rho_*^{T_B} + (1/1448) I_64 >= 0, rank 63
+    tb_below_23 = _mat_shift_q(rho_star_tb, eig_perp, scale=Fraction(-1))  # (23/1448) I_64 - rho_*^{T_B} >= 0, rank 1
+    rank_tb_above_min, _ = check_real_sym_psd_exact(tb_plus_1, "rho_*^{T_B} + (1/1448)I_64")
+    rank_tb_below_max, _ = check_real_sym_psd_exact(tb_below_23, "(23/1448)I_64 - rho_*^{T_B}")
+    if rank_tb_above_min != 63 or rank_tb_below_max != 1:
+        raise VerificationError(
+            f"unexpected rho_*^{{T_B}} spectral ranks: above_min={rank_tb_above_min}, below_max={rank_tb_below_max}"
+        )
+    minpoly_tb = _mat_mul_q(tb_plus_1, _mat_shift_q(rho_star_tb, -eig_perp))
+    if any(minpoly_tb[i][j] != 0 for i in range(64) for j in range(64)):
+        raise VerificationError("rho_*^{T_B} failed exact minimal polynomial (x + 1/1448)(x - 23/1448) = 0")
+
+    # --- B. Explicitly construct P_8, verify unital/TP, Choi C(P_8) == rho_*^{T_B}, and 2-positivity on |Phi_2> ---
+    I8 = [[Fraction(1) if i == j else Fraction(0) for j in range(8)] for i in range(8)]
+    if apply_p8(I8) != I8:
+        raise VerificationError("P_8(I_8) != I_8 (not unital)")
+    for i in range(8):
+        for j in range(8):
+            e_ij = [[Fraction(1) if (r == i and c == j) else Fraction(0) for c in range(8)] for r in range(8)]
+            p_eij = apply_p8(e_ij)
+            tr_p = sum((p_eij[k][k] for k in range(8)), Fraction(0))
+            expected_tr = Fraction(1) if i == j else Fraction(0)
+            if tr_p != expected_tr:
+                raise VerificationError(f"P_8 not trace-preserving on E_{{{i},{j}}}")
+
+    choi_p8 = build_p8_choi()
+    for i in range(64):
+        for j in range(64):
+            if choi_p8[i][j] != rho_star_tb[i][j]:
+                raise VerificationError(f"C(P_8) != rho_*^{{T_B}} at ({i},{j})")
+
+    # Verify (I_2 (x) P_8)(|Phi_2~><Phi_2~|) >= 0 explicitly on 16x16
+    p8_phi2 = [[Fraction(0) for _ in range(16)] for _ in range(16)]
+    for i in range(2):
+        for j in range(2):
+            e_ij = [[Fraction(1) if (r == i and c == j) else Fraction(0) for c in range(8)] for r in range(8)]
+            p_eij = apply_p8(e_ij)
+            for b in range(8):
+                for bp in range(8):
+                    p8_phi2[8 * i + b][8 * j + bp] = p_eij[b][bp]
+    rank_p8_phi2, _ = check_real_sym_psd_exact(p8_phi2, "(I_2 x P_8)(|Phi_2><Phi_2|)")
+
+    # --- C. Explicitly construct 16x16 tau_0 and tau_0^{T_B} in Q(sqrt(2)) ---
     tau, tau_tb = build_tau0_and_pt()
-    # 1. Exact trace = 1
     tr_tau = Q2_ZERO
     tr_tau_tb = Q2_ZERO
     for i in range(16):
@@ -649,7 +868,6 @@ def verify_self_check(doc: Dict[str, object]) -> Dict[str, object]:
     if tr_tau != Q2_ONE or tr_tau_tb != Q2_ONE:
         raise VerificationError("tau_0 trace check failed")
 
-    # 2. Exact Tr_B(tau_0) = I_4 / 4
     for a in range(4):
         for ap in range(4):
             acc = Q2_ZERO
@@ -659,44 +877,52 @@ def verify_self_check(doc: Dict[str, object]) -> Dict[str, object]:
             if acc != expected:
                 raise VerificationError(f"Tr_B(tau_0) != I_4/4 at ({a},{ap})")
 
-    # 3. Exact PSD checks for tau_0 and tau_0^{T_B} via pivoted LDL^dag in Q(sqrt(2))
     tau_c = [[CQ2(tau[i][j], Q2_ZERO) for j in range(16)] for i in range(16)]
     tau_tb_c = [[CQ2(tau_tb[i][j], Q2_ZERO) for j in range(16)] for i in range(16)]
     rank_tau, _ = check_hermitian_psd_q2(tau_c, "tau_0")
     rank_tau_tb, _ = check_hermitian_psd_q2(tau_tb_c, "tau_0^{T_B}")
 
-    # 4. Exact Werner rho_* and rho_*^{T_B} invariants
-    # Tr(rho_*) = (23*64 - 3*8)/1448 = 1; eigenvalues of rho_*^{T_B} are -1/1448 (on |Phi_8>) and 23/1448
-    tr_rho = Fraction(23 * 64 - 3 * 8, 1448)
-    eig_phi8 = Fraction(23 - 24, 1448)
-    eig_perp = Fraction(23, 1448)
-    if tr_rho != 1 or eig_phi8 != Fraction(-1, 1448) or eig_perp != Fraction(23, 1448):
-        raise VerificationError("rho_* invariant check failed")
-
-    # 5. Exact check that P_8(Z) = (23 Tr(Z) I_8 - 3 Z)/181 has Choi state rho_*^{T_B}
-    # (1/8) * (23/181) = 23/1448 and -(1/8)*(3/181) = -3/1448
-    if Fraction(23, 8 * 181) != Fraction(23, 1448) or Fraction(-3, 8 * 181) != Fraction(-3, 1448):
-        raise VerificationError("P_8 Choi consistency check failed")
-
     return {
         "problem": "PC-14809",
         "mode": "self_check",
-        "verdict": "PASS",
+        "verdict": "SELF_CHECK_OK",
         "pc_14809_claim": False,
+        "f8_involution_verified": True,
+        "rho_star_explicit_64x64_verified": True,
+        "rho_star_trace": str(tr_rho),
+        "rho_star_marginal_is_maximally_mixed": True,
+        "rho_star_exact_psd": True,
+        "rho_star_rank": rank_rho,
+        "rho_star_eigenvalues": [str(eig_sym), str(eig_antisym)],
+        "rho_star_multiplicities": [rank_rho_below_hi, rank_rho_above_lo],
+        "rho_star_pt_explicit_64x64_verified": True,
+        "rho_star_pt_matches_factorized_evaluator": True,
+        "rho_star_pt_phi8_eigenvector_verified": True,
+        "rho_star_pt_min_eigenvalue": str(eig_phi8),
+        "rho_star_pt_min_multiplicity": rank_tb_below_max,
+        "rho_star_pt_other_eigenvalue": str(eig_perp),
+        "rho_star_pt_other_multiplicity": rank_tb_above_min,
+        "p8_unital_and_trace_preserving": True,
+        "p8_explicit_choi_equals_rho_star_pt": True,
+        "p8_phi2_psd_rank": rank_p8_phi2,
         "tau0_trace": "1",
         "tau0_marginal_is_maximally_mixed": True,
         "tau0_exact_psd": True,
         "tau0_rank": rank_tau,
         "tau0_pt_exact_psd": True,
         "tau0_pt_rank": rank_tau_tb,
-        "rho_star_trace": str(tr_rho),
-        "rho_star_pt_min_eigenvalue": str(eig_phi8),
-        "rho_star_pt_other_eigenvalue": str(eig_perp),
     }
 
 
-def verify_distillability_witness(doc: Dict[str, object]) -> Dict[str, object]:
-    allowed = {"mode", "n_copies", "terms", "shield_unitary_A", "shield_unitary_B", "control_target"}
+def _evaluate_witness_doc(
+    doc: Dict[str, object],
+    c_id: Fraction,
+    c_swap: Fraction,
+    allow_control_key: bool,
+) -> Tuple[int, int, Q2, Q2]:
+    allowed = {"mode", "n_copies", "terms", "shield_unitary_A", "shield_unitary_B"}
+    if allow_control_key:
+        allowed.add("control_target")
     extra = set(doc.keys()) - allowed
     if extra:
         raise VerificationError(f"distillability_witness: unexpected keys {sorted(extra)}")
@@ -723,38 +949,43 @@ def verify_distillability_witness(doc: Dict[str, object]) -> Dict[str, object]:
     u_b = None if u_b_raw is None else [[parse_cq2(c, f"U_B[{i}][{j}]") for j, c in enumerate(row)] for i, row in enumerate(u_b_raw)]
     tau_tb_c = apply_shield_unitary(tau_tb, u_a, u_b)
 
-    control = doc.get("control_target")
-    if control is None:
-        c_id = Fraction(23, 1448)
-        c_swap = Fraction(-3, 1448)
-        is_pc_14809 = True
-    elif control == "werner_distillable_f_neg_half":
-        # Calibration control ONLY: W_8(-1/2) = (17 I_64 - 10 F_8) / 1008
-        c_id = Fraction(17, 1008)
-        c_swap = Fraction(-10, 1008)
-        is_pc_14809 = False
-    else:
-        raise VerificationError(f"unknown control_target {control!r}")
-
     exp_val, norm_sq = evaluate_schmidt_rank_2_expectation(
         a_vecs, b_vecs, n_copies, tau_tb_c, c_id, c_swap
     )
-    ratio = exp_val / norm_sq
-
     if not exp_val.is_negative():
+        ratio = exp_val / norm_sq
         raise VerificationError(
             f"witness failed strict negativity: <v|(Omega^TB)^n|v> = {exp_val} >= 0 "
             f"(normalized approx {ratio.to_approx_float():.12g})"
         )
+    return n_copies, len(terms), exp_val, norm_sq
 
+
+def verify_control_witness(doc: Dict[str, object]) -> Dict[str, object]:
+    """Internal positive-control calibration helper (invoked ONLY by replay.py).
+
+    Tests the witness evaluator on the known 1-distillable Werner control state
+    W_8(-1/2) (x) tau_0. Returns verdict "CONTROL_VERIFIED" (NEVER "PASS") and
+    pc_14809_claim=False.
+    """
+    if doc.get("mode") != "distillability_witness":
+        raise VerificationError("control witness must have mode 'distillability_witness'")
+    control = doc.get("control_target")
+    if control != "werner_distillable_f_neg_half":
+        raise VerificationError(f"unknown control_target {control!r}")
+    # W_8(-1/2) = (17 I_64 - 10 F_8) / 1008
+    n_copies, sr_bound, exp_val, norm_sq = _evaluate_witness_doc(
+        doc, Fraction(17, 1008), Fraction(-10, 1008), allow_control_key=True
+    )
+    ratio = exp_val / norm_sq
     return {
         "problem": "PC-14809",
-        "mode": "distillability_witness",
-        "verdict": "PASS",
-        "pc_14809_claim": is_pc_14809,
+        "mode": "control_calibration",
+        "verdict": "CONTROL_VERIFIED",
+        "pc_14809_claim": False,
         "control_target": control,
         "n_copies": n_copies,
-        "schmidt_rank_upper_bound": len(terms),
+        "schmidt_rank_upper_bound": sr_bound,
         "exact_expectation_Q2": exp_val.to_json(),
         "exact_norm_sq_Q2": norm_sq.to_json(),
         "normalized_expectation_approx": ratio.to_approx_float(),
@@ -762,62 +993,61 @@ def verify_distillability_witness(doc: Dict[str, object]) -> Dict[str, object]:
     }
 
 
-def verify_n1_positivity_sos(doc: Dict[str, object]) -> Dict[str, object]:
-    """Verify an exact 1-copy (n = 1) witness/block PSD decomposition over Q(sqrt(2))[i].
+# ---------------------------------------------------------------------------
+# Public Certificate Verifier (Strictly Targets PC-14809 State Omega)
+# ---------------------------------------------------------------------------
 
-    Checks that a solver-supplied Hermitian operator M (16x16 or 64x64 or
-    256x256, e.g., a partial-transpose / 2-positivity block certificate)
-    satisfies M = sum_k c_k B_k with exact rational weights c_k > 0 and each B_k
-    proven Hermitian PSD via exact pivoted LDL^dag in Q(sqrt(2))[i].
-    Specifically, for an exact 1-copy witness certifying Omega^{T_B} >= 0 on
-    Schmidt-rank-<=2 vectors, the solver supplies `decomposition` of
-    `target = "omega_pt_decomposable"` as `P + Q^{T_B}` where P >= 0 and Q >= 0
-    on C^32 (x) C^32, OR a solver-supplied `gram_matrix` proven exact PSD.
+
+def verify_distillability_witness(doc: Dict[str, object]) -> Dict[str, object]:
+    """Verify a genuine Schmidt-rank-<=2 distillability witness on Omega = rho_* (x) tau_0.
+
+    Returns verdict "PASS" strictly iff <v | (Omega^{T_B})^{x n} | v> < 0.
     """
-    allowed = {"mode", "submode", "gram_matrix"}
-    extra = set(doc.keys()) - allowed
-    if extra:
-        raise VerificationError(f"n1_positivity_sos: unexpected keys {sorted(extra)}")
-    submode = doc.get("submode")
-    if submode != "exact_psd_gram":
-        raise VerificationError("n1_positivity_sos: submode must be 'exact_psd_gram'")
-    raw_mat = doc.get("gram_matrix")
-    if not isinstance(raw_mat, list) or not (1 <= len(raw_mat) <= 64):
-        raise VerificationError("gram_matrix must be a square matrix of size 1..64")
-    dim = len(raw_mat)
-    mat: List[List[CQ2]] = []
-    for i, row in enumerate(raw_mat):
-        if not isinstance(row, list) or len(row) != dim:
-            raise VerificationError(f"gram_matrix row {i} has wrong length")
-        mat.append([parse_cq2(val, f"gram_matrix[{i}][{j}]") for j, val in enumerate(row)])
-    rank, pivots = check_hermitian_psd_q2(mat, "gram_matrix")
+    if "control_target" in doc:
+        raise VerificationError(
+            "control_target is not accepted by verify.py; PASS is reserved strictly "
+            "for genuine witnesses on Omega = rho_* (x) tau_0 (use replay.py for calibration controls)"
+        )
+    n_copies, sr_bound, exp_val, norm_sq = _evaluate_witness_doc(
+        doc, Fraction(23, 1448), Fraction(-3, 1448), allow_control_key=False
+    )
+    ratio = exp_val / norm_sq
     return {
         "problem": "PC-14809",
-        "mode": "n1_positivity_sos",
-        "submode": submode,
+        "mode": "distillability_witness",
         "verdict": "PASS",
-        "pc_14809_claim": False,
-        "dimension": dim,
-        "exact_psd": True,
-        "rank": rank,
-        "min_pivot_approx": min((p.to_approx_float() for p in pivots), default=0.0),
+        "pc_14809_claim": True,
+        "n_copies": n_copies,
+        "schmidt_rank_upper_bound": sr_bound,
+        "exact_expectation_Q2": exp_val.to_json(),
+        "exact_norm_sq_Q2": norm_sq.to_json(),
+        "normalized_expectation_approx": ratio.to_approx_float(),
+        "strictly_negative": True,
     }
 
 
 def verify_certificate(path: str) -> Dict[str, object]:
+    """Verify a PC-14809 certificate JSON file.
+
+    Strictly accepts only `mode: "distillability_witness"` targeting Omega itself.
+    """
     doc = load_strict_json(path)
     mode = doc.get("mode")
-    if mode == "self_check":
-        return verify_self_check(doc)
     if mode == "distillability_witness":
         return verify_distillability_witness(doc)
-    if mode == "n1_positivity_sos":
-        return verify_n1_positivity_sos(doc)
-    raise VerificationError(f"unknown certificate mode: {mode!r}")
+    raise VerificationError(
+        f"unsupported certificate mode {mode!r}: verify.py strictly accepts "
+        "'distillability_witness' targeting Omega = rho_* (x) tau_0"
+    )
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    ap = argparse.ArgumentParser(description="Exact Q(sqrt(2))[i] verifier for Physics Commons PC-14809")
+    ap = argparse.ArgumentParser(
+        description=(
+            "Exact Q(sqrt(2))[i] distillability-witness verifier for Physics Commons PC-14809. "
+            "Exits 0 with verdict PASS strictly for a genuine negative witness on Omega."
+        )
+    )
     ap.add_argument("certificate", help="Path to JSON certificate file")
     args = ap.parse_args(argv)
     try:
@@ -826,6 +1056,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(json.dumps({
             "problem": "PC-14809",
             "verdict": "FAIL",
+            "pc_14809_claim": False,
             "error": str(err),
         }, sort_keys=True))
         return 1

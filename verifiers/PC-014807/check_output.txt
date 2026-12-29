@@ -1,4 +1,5 @@
 {
+  "can_certify_record_improvement": false,
   "local_replay": "PASS",
   "pc_14807_record_unchanged": true,
   "positive_cases": 8,
@@ -6,17 +7,18 @@
     {
       "case": "landmark_lo_m1_q0_e0.12619",
       "result": {
-        "beats_record_lower": false,
-        "beats_rgk_noisy": false,
-        "beats_shor_preskill": false,
+        "can_certify_record_improvement": false,
         "certified_rate_lower_approx": 1.7036224477093056e-05,
         "certified_rate_upper_approx": 1.7036224477093056e-05,
         "e": "12619/100000",
         "e_approx": 0.12619,
+        "exceeds_rgk_noisy_landmark": false,
+        "exceeds_shor_preskill_landmark": false,
         "m": 1,
         "mode": "lower_bound_kern_renes",
         "problem": "PC-14807",
         "q": "0",
+        "scope_limitation": "Bounded-block-length reproduction verifier: general q>0 Schur-Weyl mode is capped at m<=60 (the published 0.14593 Kern-Renes record requires m=300, and q=0 alone cannot reach 0.14593), so this tool cannot certify an improvement over the current PC-14807 lower-bound record.",
         "strictly_positive_rate": true,
         "verdict": "PASS"
       }
@@ -24,17 +26,18 @@
     {
       "case": "landmark_lo_m5_q0_e0.12690",
       "result": {
-        "beats_record_lower": false,
-        "beats_rgk_noisy": false,
-        "beats_shor_preskill": true,
+        "can_certify_record_improvement": false,
         "certified_rate_lower_approx": 2.6565526720451616e-06,
         "certified_rate_upper_approx": 2.6565526720451616e-06,
         "e": "1269/10000",
         "e_approx": 0.1269,
+        "exceeds_rgk_noisy_landmark": false,
+        "exceeds_shor_preskill_landmark": true,
         "m": 5,
         "mode": "lower_bound_kern_renes",
         "problem": "PC-14807",
         "q": "0",
+        "scope_limitation": "Bounded-block-length reproduction verifier: general q>0 Schur-Weyl mode is capped at m<=60 (the published 0.14593 Kern-Renes record requires m=300, and q=0 alone cannot reach 0.14593), so this tool cannot certify an improvement over the current PC-14807 lower-bound record.",
         "strictly_positive_rate": true,
         "verdict": "PASS"
       }
@@ -42,17 +45,18 @@
     {
       "case": "landmark_kgr_m1_q0.49_e0.14111",
       "result": {
-        "beats_record_lower": false,
-        "beats_rgk_noisy": false,
-        "beats_shor_preskill": true,
+        "can_certify_record_improvement": false,
         "certified_rate_lower_approx": 1.0138596040361032e-08,
         "certified_rate_upper_approx": 1.0138596040361032e-08,
         "e": "14111/100000",
         "e_approx": 0.14111,
+        "exceeds_rgk_noisy_landmark": false,
+        "exceeds_shor_preskill_landmark": true,
         "m": 1,
         "mode": "lower_bound_kern_renes",
         "problem": "PC-14807",
         "q": "49/100",
+        "scope_limitation": "Bounded-block-length reproduction verifier: general q>0 Schur-Weyl mode is capped at m<=60 (the published 0.14593 Kern-Renes record requires m=300, and q=0 alone cannot reach 0.14593), so this tool cannot certify an improvement over the current PC-14807 lower-bound record.",
         "strictly_positive_rate": true,
         "verdict": "PASS"
       }
@@ -60,17 +64,18 @@
     {
       "case": "landmark_kr_schur_weyl_m5_q0.42_e0.14113",
       "result": {
-        "beats_record_lower": false,
-        "beats_rgk_noisy": true,
-        "beats_shor_preskill": true,
-        "certified_rate_lower_approx": 9.669109874678143e-07,
-        "certified_rate_upper_approx": 9.669110192356192e-07,
+        "can_certify_record_improvement": false,
+        "certified_rate_lower_approx": 9.669109802645136e-07,
+        "certified_rate_upper_approx": 9.669110264398777e-07,
         "e": "14113/100000",
         "e_approx": 0.14113,
+        "exceeds_rgk_noisy_landmark": true,
+        "exceeds_shor_preskill_landmark": true,
         "m": 5,
         "mode": "lower_bound_kern_renes",
         "problem": "PC-14807",
         "q": "21/50",
+        "scope_limitation": "Bounded-block-length reproduction verifier: general q>0 Schur-Weyl mode is capped at m<=60 (the published 0.14593 Kern-Renes record requires m=300, and q=0 alone cannot reach 0.14593), so this tool cannot certify an improvement over the current PC-14807 lower-bound record.",
         "strictly_positive_rate": true,
         "verdict": "PASS"
       }
@@ -78,17 +83,18 @@
     {
       "case": "landmark_kr_schur_weyl_m11_q0.35_e0.1415",
       "result": {
-        "beats_record_lower": false,
-        "beats_rgk_noisy": true,
-        "beats_shor_preskill": true,
-        "certified_rate_lower_approx": 3.346942887273926e-05,
-        "certified_rate_upper_approx": 3.346942897396167e-05,
+        "can_certify_record_improvement": false,
+        "certified_rate_lower_approx": 3.3469428844796724e-05,
+        "certified_rate_upper_approx": 3.3469429001903975e-05,
         "e": "283/2000",
         "e_approx": 0.1415,
+        "exceeds_rgk_noisy_landmark": true,
+        "exceeds_shor_preskill_landmark": true,
         "m": 11,
         "mode": "lower_bound_kern_renes",
         "problem": "PC-14807",
         "q": "7/20",
+        "scope_limitation": "Bounded-block-length reproduction verifier: general q>0 Schur-Weyl mode is capped at m<=60 (the published 0.14593 Kern-Renes record requires m=300, and q=0 alone cannot reach 0.14593), so this tool cannot certify an improvement over the current PC-14807 lower-bound record.",
         "strictly_positive_rate": true,
         "verdict": "PASS"
       }
@@ -98,8 +104,15 @@
       "result": {
         "F_povm_lower_approx": 0.4558028130354062,
         "F_povm_upper_approx": 0.4558028130354062,
-        "beats_record_upper": false,
+        "alice_bit_flip_symmetric": true,
         "beta_exact": "4558005169/10000000000",
+        "bit_flip_pairing": [
+          1,
+          0,
+          3,
+          2
+        ],
+        "can_certify_record_improvement": false,
         "certifies_zero_one_way_key_rate": true,
         "cubic_4e3_12e2_8e_m1_positive": true,
         "e": "32487/200000",
@@ -108,6 +121,7 @@
         "mode": "upper_bound_individual_povm",
         "povm_outcomes": 4,
         "problem": "PC-14807",
+        "scope_limitation": "Per-copy individual-attack reproduction verifier: every bit-flip-symmetric POVM satisfies F_POVM(e) <= F_SLD(e), so this mode can only accept e > Q_M (~0.1624345647) and cannot certify an improvement over the current PC-14807 upper-bound record.",
         "verdict": "PASS"
       }
     },
@@ -116,10 +130,12 @@
       "result": {
         "F_minus_beta_exact": "-148678633/209425000000",
         "above_per_copy_threshold_QM": false,
+        "can_certify_record_improvement": false,
         "cubic_exact": "-148678633/250000000000",
         "e": "1623/10000",
         "mode": "cubic_boundary_check",
         "problem": "PC-14807",
+        "scope_limitation": "Exact algebraic evaluation of 4e^3 - 12e^2 + 8e - 1 against Q_M; boundary check only, cannot certify an improvement over current PC-14807 bounds.",
         "verdict": "PASS"
       }
     },
@@ -128,10 +144,12 @@
       "result": {
         "F_minus_beta_exact": "3846325303/1675130000000000",
         "above_per_copy_threshold_QM": true,
+        "can_certify_record_improvement": false,
         "cubic_exact": "3846325303/2000000000000000",
         "e": "32487/200000",
         "mode": "cubic_boundary_check",
         "problem": "PC-14807",
+        "scope_limitation": "Exact algebraic evaluation of 4e^3 - 12e^2 + 8e - 1 against Q_M; boundary check only, cannot certify an improvement over current PC-14807 bounds.",
         "verdict": "PASS"
       }
     }
@@ -140,6 +158,8 @@
   "red_team_details": [
     {
       "case": "reject_erroneous_0.1623_upper_bound",
+      "certifies_zero_one_way_key_rate": false,
+      "cli_exit_code": 1,
       "error": "POVM fails Renner-Gisin-Kraus dominance F_POVM >= beta at e=1623/10000: F_POVM in [0.455455222633, 0.455455222633] < beta=0.456165160000",
       "rejected": true
     },
@@ -169,8 +189,50 @@
       "rejected": true
     },
     {
-      "case": "reject_nonsymmetric_povm",
+      "case": "reject_nonsymmetric_matrix_povm",
       "error": "povm[0]: matrix is not symmetric at (0,1)",
+      "rejected": true
+    },
+    {
+      "case": "reject_asymmetric_povm_norm_half_2out_e0.25",
+      "certifies_zero_one_way_key_rate": false,
+      "cli_exit_code": 1,
+      "error": "POVM violates Alice bit-flip symmetry S M_z S = M_{pi(z)} at outcome 0: no unmatched POVM element equals S M_i S (required for BMS / Jensen reduction)",
+      "rejected": true
+    },
+    {
+      "case": "reject_asymmetric_povm_unnormalized_sum_e0.25",
+      "certifies_zero_one_way_key_rate": false,
+      "cli_exit_code": 1,
+      "error": "POVM fails completeness sum_z M_z = I_4 at (0,0): got 2",
+      "rejected": true
+    },
+    {
+      "case": "reject_asymmetric_povm_norm_half_4out_e0.25",
+      "certifies_zero_one_way_key_rate": false,
+      "cli_exit_code": 1,
+      "error": "POVM violates Alice bit-flip symmetry S M_z S = M_{pi(z)} at outcome 0: no unmatched POVM element equals S M_i S (required for BMS / Jensen reduction)",
+      "rejected": true
+    },
+    {
+      "case": "reject_asymmetric_povm_block23_in_m0_e0.25",
+      "certifies_zero_one_way_key_rate": false,
+      "cli_exit_code": 1,
+      "error": "POVM violates Alice bit-flip symmetry S M_z S = M_{pi(z)} at outcome 0: no unmatched POVM element equals S M_i S (required for BMS / Jensen reduction)",
+      "rejected": true
+    },
+    {
+      "case": "reject_asymmetric_povm_block23_in_m0_e0.23",
+      "certifies_zero_one_way_key_rate": false,
+      "cli_exit_code": 1,
+      "error": "POVM violates Alice bit-flip symmetry S M_z S = M_{pi(z)} at outcome 0: no unmatched POVM element equals S M_i S (required for BMS / Jensen reduction)",
+      "rejected": true
+    },
+    {
+      "case": "reject_asymmetric_povm_unbalanced_multiplicity",
+      "certifies_zero_one_way_key_rate": false,
+      "cli_exit_code": 1,
+      "error": "POVM violates Alice bit-flip symmetry S M_z S = M_{pi(z)} at outcome 0: no unmatched POVM element equals S M_i S (required for BMS / Jensen reduction)",
       "rejected": true
     },
     {
@@ -190,7 +252,7 @@
     },
     {
       "case": "reject_above_kr_m5_0.1460",
-      "error": "failed to certify strictly positive key rate at e=73/500, m=5, q=1/4: certified interval [-3.532347420935e-03, -3.532347420912e-03]",
+      "error": "failed to certify strictly positive key rate at e=73/500, m=5, q=1/4: certified interval [-3.532347420942e-03, -3.532347420904e-03]",
       "rejected": true
     },
     {
@@ -259,5 +321,5 @@
       "rejected": true
     }
   ],
-  "red_team_rejections": 24
+  "red_team_rejections": 30
 }

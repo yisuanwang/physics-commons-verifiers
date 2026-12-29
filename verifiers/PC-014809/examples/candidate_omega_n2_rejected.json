@@ -1,0 +1,14 @@
+{
+  "mode": "distillability_witness",
+  "n_copies": 2,
+  "terms": [
+    {
+      "a": [{"amp": 1, "idx": [0, 0]}],
+      "b": [{"amp": 1, "idx": [0, 0]}]
+    },
+    {
+      "a": [{"amp": 1, "idx": [4, 4]}],
+      "b": [{"amp": 1, "idx": [4, 4]}]
+    }
+  ]
+}

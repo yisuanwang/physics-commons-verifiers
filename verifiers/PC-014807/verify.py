@@ -18,31 +18,47 @@ arithmetic and mathematically rigorous rational interval arithmetic [lo, hi]
 plus Weyl residual certification for Schur-Weyl symmetric blocks). No raw
 floating-point result is ever trusted for acceptance.
 
-Supported certificate modes:
+Supported certificate modes (reproduction & bounded-block-length scope):
+  IMPORTANT SCOPE LIMITATION: This verifier CANNOT certify an improvement over
+  the current published PC-14807 literature records:
+    - Lower mode (`lower_bound_kern_renes`) caps general q > 0 Schur-Weyl
+      certification at m <= 60 for pure-stdlib runtime, whereas the published
+      Kern-Renes lower-bound record (0.14593) requires m = 300 (and q = 0 alone
+      saturates well below 0.14593).
+    - Upper mode (`upper_bound_individual_povm`) checks per-copy symmetric POVMs
+      on Eve's 4-dimensional purification space; since every POVM satisfies
+      F_POVM(e) <= F_SLD(e), this mode can ONLY accept e > Q_M (~0.1624345647)
+      and can never improve on Q_M.
+
   1. "lower_bound_kern_renes"
      Verifies an exact rational triple (e, m, q) with QBER e in (0, 1/2),
-     repetition block length m >= 1, and noisy-preprocessing flip probability
-     q in [0, 1/2). Computes mathematically certified rational interval bounds
-     [r_lo, r_hi] on the Kern-Renes (2008, Eq. 17-19) one-way secret-key rate
-     r(m, e, q) using:
+     repetition block length m >= 1 (m <= 60 when q > 0), and noisy-preprocessing
+     flip probability q in [0, 1/2). Computes mathematically certified rational
+     interval bounds [r_lo, r_hi] on the Kern-Renes (2008, Eqs. 17-20) one-way
+     secret-key rate r(m, e, q) using:
        - exact closed-form interval formula for m = 1 (Kraus-Gisin-Renner 2005),
        - exact closed-form interval formula for q = 0 (Lo 2001 / DiVincenzo-Shor-Smolin 1998),
        - Schur-Weyl SU(2) spin-j block decomposition + Weyl-certified symmetric
-         eigenvalue enclosures for general m >= 2, q > 0!
+         eigenvalue enclosures for general 2 <= m <= 60, q > 0.
      Passes iff r_lo > 0 (certified strictly positive one-way secret-key rate).
-     Flags `beats_record_lower` iff e > 14593/100000 and PASS.
   2. "upper_bound_individual_povm"
      Verifies an exact solver-supplied per-copy POVM {M_z} on Eve's 4-dim
-     purification space (given as exact Hermitian matrices over Q or Q(sqrt(2))[i]
-     in Eve's Bell-purification basis {|0>,|1>,|2>,|3>}, OR exact real-orthogonal
-     in the canonical diagonalized basis). Verifies:
-       - exact Hermiticity and exact pivoted LDL^dag PSD of every M_z,
+     purification space (exact real symmetric 4x4 rational matrices in Eve's
+     canonical basis {|0>,|1>,|2~>,|3~>}). Verifies:
+       - exact symmetry and exact pivoted LDL^T PSD of every M_z,
        - exact completeness sum_z M_z = I_4,
-       - exact Renner-Gisin-Kraus / Jensen convexity dominance
-         F_POVM(e) = sum_z p_z a_z^2 >= beta(e) = (1 - 2e)^2,
+       - exact Alice bit-flip symmetry: there exists an involution pi on outcome
+         indices such that S M_z S = M_{pi(z)} for all z, where
+         S = diag(1, -1) (+) X_{23} satisfies S rho_E^0 S = rho_E^1. This makes
+         Eve's measurement channel X -> Z an exact binary-input memoryless
+         symmetric (BMS) channel (convex mixture of BSCs), which rigorously
+         justifies the Renner-Gisin-Kraus / Jensen convexity step on
+         y -> y / (1 - y t^2),
+       - exact dominance F_POVM,lo(e) = sum_z p_z a_z^2 >= beta(e) = (1 - 2e)^2,
      which rigorously certifies I(U;B|V) <= I(U;Z|V) for all classical one-way
      preprocessings, hence e*_-> <= e. Explicitly rejects e <= Q_M (including
-     the erroneous 0.1623 bound flagged in #11305) by exact algebra!
+     the erroneous 0.1623 bound flagged in #11305) and all bit-flip-asymmetric
+     POVMs.
   3. "cubic_boundary_check"
      Verifies the exact polynomial sign of P(e) = 4*e^3 - 12*e^2 + 8*e - 1 at
      a rational QBER e in (0, 1/2), certifying whether e < Q_M or e > Q_M.
@@ -58,15 +74,36 @@ import math
 from fractions import Fraction
 from typing import Dict, List, Optional, Sequence, Tuple
 
-# Known published benchmark records for PC-14807 (incorporating upheld #11305)
-RECORD_SHOR_PRESKILL = Fraction(12619, 100000)
-RECORD_RGK_NOISY = Fraction(14112, 100000)
-RECORD_KERN_RENES_LOWER = Fraction(14593, 100000)
-# Exact upper-bound cubic: P(e) = 4*e^3 - 12*e^2 + 8*e - 1; P(e) > 0 <=> e > Q_M (~0.1624345647)
+# Historical calibration landmarks reachable within bounded m <= 60 (NOT full literature records)
+LANDMARK_SHOR_PRESKILL = Fraction(12619, 100000)
+LANDMARK_RGK_NOISY = Fraction(14112, 100000)
+# Note: published Kern-Renes lower record 0.14593 requires m = 300 (> m <= 60 cap);
+# published per-copy upper bound Q_M (~0.1624345647) is the root of 4*e^3 - 12*e^2 + 8*e - 1 = 0
+# and cannot be improved by any per-copy POVM (F_POVM <= F_SLD).
+
+SCOPE_LIMIT_LOWER = (
+    "Bounded-block-length reproduction verifier: general q>0 Schur-Weyl mode is capped "
+    "at m<=60 (the published 0.14593 Kern-Renes record requires m=300, and q=0 alone "
+    "cannot reach 0.14593), so this tool cannot certify an improvement over the current "
+    "PC-14807 lower-bound record."
+)
+SCOPE_LIMIT_UPPER = (
+    "Per-copy individual-attack reproduction verifier: every bit-flip-symmetric POVM "
+    "satisfies F_POVM(e) <= F_SLD(e), so this mode can only accept e > Q_M (~0.1624345647) "
+    "and cannot certify an improvement over the current PC-14807 upper-bound record."
+)
+SCOPE_LIMIT_CUBIC = (
+    "Exact algebraic evaluation of 4e^3 - 12e^2 + 8e - 1 against Q_M; boundary check only, "
+    "cannot certify an improvement over current PC-14807 bounds."
+)
 
 
 class VerificationError(ValueError):
     """Raised on malformed input or failed mathematical certification."""
+
+    def __init__(self, message: str, mode: Optional[str] = None) -> None:
+        super().__init__(message)
+        self.mode = mode
 
 
 # ---------------------------------------------------------------------------
@@ -810,51 +847,109 @@ def verify_lower_bound_kern_renes(doc: Dict[str, object]) -> Dict[str, object]:
         "certified_rate_lower_approx": float(rate_iv.lo),
         "certified_rate_upper_approx": float(rate_iv.hi),
         "strictly_positive_rate": True,
-        "beats_shor_preskill": e > RECORD_SHOR_PRESKILL,
-        "beats_rgk_noisy": e > RECORD_RGK_NOISY,
-        "beats_record_lower": e > RECORD_KERN_RENES_LOWER,
+        "exceeds_shor_preskill_landmark": e > LANDMARK_SHOR_PRESKILL,
+        "exceeds_rgk_noisy_landmark": e > LANDMARK_RGK_NOISY,
+        "can_certify_record_improvement": False,
+        "scope_limitation": SCOPE_LIMIT_LOWER,
     }
 
 
-def verify_upper_bound_individual_povm(doc: Dict[str, object]) -> Dict[str, object]:
-    """Verify an exact per-copy POVM {M_z} on Eve's 4-dim purification space.
+def _bit_flip_conjugate(mat: List[List[Fraction]]) -> List[List[Fraction]]:
+    """Compute S M S for Alice's bit-flip symmetry S = diag(1, -1) (+) X_{23}.
 
-    Basis on Eve's 4-dim space:
-      - Subspace 0..1 (no-error branch, prob 1-e): orthonormal basis {|0>, |1>}
-        in which Eve's conditional states are:
-          rho_E^{0, no-err} = [[1-3e/2, sqrt((1-3e/2)(e/2))], [sqrt(...), e/2]]
-          rho_E^{1, no-err} = [[1-3e/2, -sqrt((1-3e/2)(e/2))], [-sqrt(...), e/2]]
-        Notice in the +/- rotated basis where |phi_+> and |phi_-> are symmetric:
-          rho_E^0 + rho_E^1 = diag(2 - 3e, e, e, e) (EXACT RATIONAL!)
-          rho_E^0 - rho_E^1 = [[0, 2*sqrt((1-3e/2)(e/2)), 0, 0],
-                               [2*sqrt((1-3e/2)(e/2)), 0, 0, 0],
-                               [0, 0, e, 0],
-                               [0, 0, 0, -e]] !
-      - Specifically:
-          p_z = Tr(M_z * (rho_E^0 + rho_E^1)/2) is EXACT RATIONAL for any rational M_z!
-          d_z = Tr(M_z * (rho_E^0 - rho_E^1)/2) = (M_z[0][1] + M_z[1][0])*sqrt(l0*l1) + (e/2)*(M_z[2][2] - M_z[3][3])!
-        Wait: since d_z = alpha_z * sqrt(l0*l1) + gamma_z, to compute exact certified
-        F_POVM = sum_{p_z > 0} d_z^2 / p_z, we compute exact interval bounds on
-        d_z^2 / p_z using certified sqrt(l0 * l1) (or exact rationals when alpha_z*gamma_z == 0)!
+    In Eve's canonical purification basis {|0>, |1>, |2~>, |3~>}:
+      S |0> = +|0>,  S |1> = -|1>,  S |2~> = |3~>,  S |3~> = |2~>.
+    This involution satisfies S^2 = I_4 and S rho_E^0 S = rho_E^1 identically.
     """
+    perm = (0, 1, 3, 2)
+    sgn = (1, -1, 1, 1)
+    return [
+        [sgn[i] * sgn[j] * mat[perm[i]][perm[j]] for j in range(4)]
+        for i in range(4)
+    ]
+
+
+def _verify_alice_bit_flip_symmetry(mats: List[List[List[Fraction]]]) -> List[int]:
+    """Verify exact Alice bit-flip symmetry: there exists an involution pi on
+    {0, ..., K-1} (pi(pi(z)) = z) such that S M_z S == M_{pi(z)} for every z.
+
+    Returns the pairing list `pi`. Raises VerificationError if no such
+    involutive pairing exists (including multiplicity mismatches).
+    """
+    k = len(mats)
+    pi = [-1] * k
+    for i in range(k):
+        if pi[i] != -1:
+            continue
+        flipped = _bit_flip_conjugate(mats[i])
+        if flipped == mats[i]:
+            pi[i] = i
+            continue
+        partner = None
+        for j in range(i + 1, k):
+            if pi[j] == -1 and mats[j] == flipped:
+                partner = j
+                break
+        if partner is None:
+            raise VerificationError(
+                f"POVM violates Alice bit-flip symmetry S M_z S = M_{{pi(z)}} at outcome {i}: "
+                "no unmatched POVM element equals S M_i S (required for BMS / Jensen reduction)",
+                mode="upper_bound_individual_povm",
+            )
+        pi[i] = partner
+        pi[partner] = i
+    return pi
+
+
+def verify_upper_bound_individual_povm(doc: Dict[str, object]) -> Dict[str, object]:
+    """Verify an exact bit-flip-symmetric per-copy POVM {M_z} on Eve's 4-dim space.
+
+    Basis on Eve's 4-dim purification space {|0>, |1>, |2~>, |3~>}:
+      - Subspace 0..1 (no-error branch, prob 1-e):
+          rho_E^{0, no-err} = [[1-3e/2, +sqrt((1-3e/2)(e/2))], [+sqrt(...), e/2]]
+          rho_E^{1, no-err} = [[1-3e/2, -sqrt((1-3e/2)(e/2))], [-sqrt(...), e/2]]
+      - Subspace 2..3 (error branch, prob e):
+          rho_E^{0, err} = diag(e, 0),  rho_E^{1, err} = diag(0, e)
+      - Alice's bit-flip symmetry is S = diag(1, -1) (+) X_{23}, satisfying
+        S rho_E^0 S = rho_E^1 and S^2 = I_4.
+
+    Enforcing S M_z S = M_{pi(z)} for an involution pi guarantees that:
+      - Fixed points (pi(z) = z) have P(z|0) = P(z|1) = p_z (erasure, bias a_z = 0).
+      - Paired outcomes {z, pi(z)} have P(z|0) = P(pi(z)|1) and P(z|1) = P(pi(z)|0),
+        forming an exact Binary Symmetric Channel (BSC) with weight 2*p_z and bias
+        a_z = |d_z| / p_z.
+    Hence the measurement channel X -> Z is a convex mixture of BSCs (a symmetric
+    BMS channel), for which F_POVM(e) = sum_z p_z a_z^2 >= (1 - 2e)^2 implies by
+    Jensen's inequality on y -> y / (1 - y t^2) that g(t) = H(Z) - H(B) is concave
+    on [-1, 1], i.e., I(U; B | V) <= I(U; Z | V) for all classical preprocessings.
+    """
+    mode_name = "upper_bound_individual_povm"
     allowed = {"mode", "e", "povm"}
     extra = set(doc.keys()) - allowed
     if extra:
-        raise VerificationError(f"upper_bound_individual_povm: unexpected keys {sorted(extra)}")
-    e = parse_fraction(doc.get("e"), "e")
+        raise VerificationError(f"{mode_name}: unexpected keys {sorted(extra)}", mode=mode_name)
+    try:
+        e = parse_fraction(doc.get("e"), "e")
+    except VerificationError as exc:
+        raise VerificationError(str(exc), mode=mode_name) from exc
     if not (Fraction(0) < e < Fraction(1, 2)):
-        raise VerificationError("QBER e must lie strictly in (0, 1/2)")
+        raise VerificationError("QBER e must lie strictly in (0, 1/2)", mode=mode_name)
     povm_raw = doc.get("povm")
     if not isinstance(povm_raw, list) or not (1 <= len(povm_raw) <= 64):
-        raise VerificationError("povm must be a list of 1..64 real symmetric 4x4 rational matrices")
+        raise VerificationError(
+            "povm must be a list of 1..64 real symmetric 4x4 rational matrices", mode=mode_name
+        )
 
     sum_mat = [[Fraction(0) for _ in range(4)] for _ in range(4)]
     mats: List[List[List[Fraction]]] = []
     for idx, m_raw in enumerate(povm_raw):
         if not isinstance(m_raw, list) or len(m_raw) != 4 or any(not isinstance(r, list) or len(r) != 4 for r in m_raw):
-            raise VerificationError(f"povm[{idx}] must be a 4x4 matrix")
-        mat = [[parse_fraction(m_raw[i][j], f"povm[{idx}][{i}][{j}]") for j in range(4)] for i in range(4)]
-        _check_real_sym_psd_exact(mat, f"povm[{idx}]")
+            raise VerificationError(f"povm[{idx}] must be a 4x4 matrix", mode=mode_name)
+        try:
+            mat = [[parse_fraction(m_raw[i][j], f"povm[{idx}][{i}][{j}]") for j in range(4)] for i in range(4)]
+            _check_real_sym_psd_exact(mat, f"povm[{idx}]")
+        except VerificationError as exc:
+            raise VerificationError(str(exc), mode=mode_name) from exc
         for i in range(4):
             for j in range(4):
                 sum_mat[i][j] += mat[i][j]
@@ -866,43 +961,71 @@ def verify_upper_bound_individual_povm(doc: Dict[str, object]) -> Dict[str, obje
             expected = Fraction(1) if i == j else Fraction(0)
             if sum_mat[i][j] != expected:
                 raise VerificationError(
-                    f"POVM fails completeness sum_z M_z = I_4 at ({i},{j}): got {sum_mat[i][j]}"
+                    f"POVM fails completeness sum_z M_z = I_4 at ({i},{j}): got {sum_mat[i][j]}",
+                    mode=mode_name,
                 )
+
+    # Exact Alice bit-flip symmetry: S M_z S = M_{pi(z)} for an involution pi
+    pi = _verify_alice_bit_flip_symmetry(mats)
 
     l0 = Fraction(1) - Fraction(3, 2) * e
     l1 = Fraction(1, 2) * e
     s_l0l1 = sqrt_fraction_iv(l0 * l1, bits=130)
     rho_avg_diag = [l0, l1, l1, l1]
 
+    p_list: List[Fraction] = []
+    alpha_list: List[Fraction] = []
+    gamma_list: List[Fraction] = []
     F_iv = IV(0)
     p_total = Fraction(0)
     for idx, M in enumerate(mats):
         p_z = sum(M[i][i] * rho_avg_diag[i] for i in range(4))
         p_total += p_z
-        if p_z == 0:
-            continue
         if p_z < 0:
-            raise VerificationError(f"negative outcome probability at povm[{idx}]")
-        # d_z = Tr(M * (rho_E^0 - rho_E^1)/2) = 2*M[0][1]*sqrt(l0*l1) + (e/2)*(M[2][2] - M[3][3])
+            raise VerificationError(f"negative outcome probability at povm[{idx}]", mode=mode_name)
         alpha_z = 2 * M[0][1]
         gamma_z = l1 * (M[2][2] - M[3][3])
+        p_list.append(p_z)
+        alpha_list.append(alpha_z)
+        gamma_list.append(gamma_z)
+        if p_z == 0:
+            continue
         if alpha_z == 0 or gamma_z == 0:
-            # 100% exact rational d_z^2 / p_z!
             dz_sq = alpha_z * alpha_z * l0 * l1 + gamma_z * gamma_z
             F_iv = F_iv + IV(dz_sq / p_z)
         else:
             dz_iv = s_l0l1 * alpha_z + IV(gamma_z)
             F_iv = (F_iv + (dz_iv * dz_iv) / p_z).tighten(130)
 
+    # Defensive verification of exact BMS channel symmetry from the involution pi
+    for z, pz_partner in enumerate(pi):
+        if pz_partner == z:
+            if alpha_list[z] != 0 or gamma_list[z] != 0:
+                raise VerificationError(
+                    f"internal symmetry error: fixed-point outcome {z} has nonzero bias",
+                    mode=mode_name,
+                )
+        else:
+            if (
+                p_list[z] != p_list[pz_partner]
+                or alpha_list[z] != -alpha_list[pz_partner]
+                or gamma_list[z] != -gamma_list[pz_partner]
+            ):
+                raise VerificationError(
+                    f"internal symmetry error: paired outcomes ({z}, {pz_partner}) violate BMS symmetry",
+                    mode=mode_name,
+                )
+
     if p_total != 1:
-        raise VerificationError(f"total POVM probability != 1 (got {p_total})")
+        raise VerificationError(f"total POVM probability != 1 (got {p_total})", mode=mode_name)
 
     beta = (1 - 2 * e) ** 2
     margin_iv = F_iv - IV(beta)
     if margin_iv.lo < 0:
         raise VerificationError(
             f"POVM fails Renner-Gisin-Kraus dominance F_POVM >= beta at e={e}: "
-            f"F_POVM in [{float(F_iv.lo):.12f}, {float(F_iv.hi):.12f}] < beta={float(beta):.12f}"
+            f"F_POVM in [{float(F_iv.lo):.12f}, {float(F_iv.hi):.12f}] < beta={float(beta):.12f}",
+            mode=mode_name,
         )
 
     cubic = 4 * (e ** 3) - 12 * (e ** 2) + 8 * e - 1
@@ -913,13 +1036,16 @@ def verify_upper_bound_individual_povm(doc: Dict[str, object]) -> Dict[str, obje
         "e": str(e),
         "e_approx": float(e),
         "povm_outcomes": len(mats),
+        "alice_bit_flip_symmetric": True,
+        "bit_flip_pairing": pi,
         "F_povm_lower_approx": float(F_iv.lo),
         "F_povm_upper_approx": float(F_iv.hi),
         "beta_exact": str(beta),
         "margin_lower_approx": float(margin_iv.lo),
         "cubic_4e3_12e2_8e_m1_positive": cubic > 0,
         "certifies_zero_one_way_key_rate": True,
-        "beats_record_upper": cubic < 0,
+        "can_certify_record_improvement": False,
+        "scope_limitation": SCOPE_LIMIT_UPPER,
     }
 
 
@@ -932,7 +1058,6 @@ def verify_cubic_boundary_check(doc: Dict[str, object]) -> Dict[str, object]:
     if not (Fraction(0) < e < Fraction(1, 2)):
         raise VerificationError("QBER e must lie strictly in (0, 1/2)")
     cubic = 4 * (e ** 3) - 12 * (e ** 2) + 8 * e - 1
-    # Exact SLD quantum Fisher info F(e) - beta(e) = cubic / (1 - e)
     diff = cubic / (1 - e)
     return {
         "problem": "PC-14807",
@@ -942,6 +1067,8 @@ def verify_cubic_boundary_check(doc: Dict[str, object]) -> Dict[str, object]:
         "cubic_exact": str(cubic),
         "F_minus_beta_exact": str(diff),
         "above_per_copy_threshold_QM": cubic > 0,
+        "can_certify_record_improvement": False,
+        "scope_limitation": SCOPE_LIMIT_CUBIC,
     }
 
 
@@ -964,11 +1091,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     try:
         result = verify_certificate(args.certificate)
     except VerificationError as err:
-        print(json.dumps({
+        payload: Dict[str, object] = {
             "problem": "PC-14807",
             "verdict": "FAIL",
             "error": str(err),
-        }, sort_keys=True))
+        }
+        if err.mode == "upper_bound_individual_povm":
+            payload["mode"] = "upper_bound_individual_povm"
+            payload["certifies_zero_one_way_key_rate"] = False
+        print(json.dumps(payload, sort_keys=True))
         return 1
     print(json.dumps(result, sort_keys=True))
     return 0
